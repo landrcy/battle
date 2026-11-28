@@ -1,0 +1,4840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Little Guys Battle Simulator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e6d5b8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #gl-units {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+    canvas.panning { cursor: grabbing; }
+
+    /* Floating Top Toolbar Pill */
+    .toolbar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.09);
+      z-index: 10;
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+    }
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 9px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: #475569;
+      font-size: 11.8px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    .tool-btn:hover {
+      background: rgba(15, 23, 42, 0.06);
+      color: #0f172a;
+    }
+    .tool-btn.active {
+      background: #14161a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+    }
+    .tool-btn.fight-btn {
+      background: #16a34a;
+      color: #ffffff;
+      padding: 0 16px;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
+    }
+    .tool-btn.fight-btn:hover {
+      background: #15803d;
+      color: #ffffff;
+    }
+    .tool-btn.fight-btn.running {
+      background: #ea580c;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.3);
+    }
+    .tool-btn.fight-btn.running:hover {
+      background: #c2410c;
+    }
+    .tool-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .basalt-chip {
+      width: 14px;
+      height: 10px;
+      border-radius: 3px;
+      background: #484f5c;
+      border: 1.3px solid #1b1d22;
+      box-shadow: 0 3px 0 0 #262b34, 0 4px 0 0 #1b1d22;
+      transform: translateY(-1.5px);
+      flex-shrink: 0;
+    }
+    .tool-btn.active .basalt-chip {
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 3px 0 0 #262b34, 0 4px 0 0 rgba(255, 255, 255, 0.72);
+    }
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(15, 23, 42, 0.12);
+      margin: 0 3px;
+    }
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .score-blue { color: #2563eb; }
+    .score-red  { color: #dc2626; }
+    .score-zombie { color: #16a34a; display: none; }
+    .score-zombie.show { display: inline; }
+    .score-vs   { color: #94a3b8; font-size: 11px; font-weight: 600; }
+
+    .brush-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .brush-wrap input[type="range"] {
+      width: 68px;
+      accent-color: #14161a;
+      cursor: pointer;
+    }
+
+    .banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.92);
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 12;
+    }
+    .banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+    .banner.blue { background: #2563eb; }
+    .banner.red  { background: #dc2626; }
+    .banner.zombie { background: #16a34a; }
+
+    .hint {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 15px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      color: #555;
+      font-size: 12px;
+      font-weight: 500;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar" id="toolbar">
+    <button class="tool-btn active" data-tool="spawn" title="Left-click/drag: Spawn Fighter • Right-click: Delete (1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>
+      </svg>
+      <span>Fighter</span>
+    </button>
+    <button class="tool-btn" data-tool="archer" title="Left-click/drag: Spawn Bow Guy • Right-click: Delete (2)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 4c5 3 5 13 0 16"/><line x1="13" y1="4" x2="13" y2="20"/><line x1="6" y1="12" x2="21" y2="12"/><polyline points="18 9 21 12 18 15"/>
+      </svg>
+      <span>Bow</span>
+    </button>
+    <button class="tool-btn" data-tool="shield" title="Left-click/drag: Spawn Shield Tank • Right-click: Delete (3)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/>
+      </svg>
+      <span>Shield</span>
+    </button>
+    <button class="tool-btn" data-tool="gun" title="Left-click/drag: Spawn Gun Guy • Right-click: Delete (4)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10h15l2 2-2 2h-6l-2 6H6l2-6H3z"/>
+      </svg>
+      <span>Gun</span>
+    </button>
+    <button class="tool-btn" data-tool="giant" title="Left-click: Spawn 5x Giant • Right-click: Delete (5)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="6" r="3.5"/><circle cx="12" cy="14" r="5.5"/><path d="M8 22l1-3M16 22l-1-3"/>
+      </svg>
+      <span>Giant</span>
+    </button>
+    <button class="tool-btn" data-tool="rpg" title="Left-click/drag: Spawn Paint RPG Guy • Right-click: Delete (6)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 13h14l5-2.5L16 8H2v5z"/><path d="M7 13v5M12 13v4"/>
+      </svg>
+      <span>RPG</span>
+    </button>
+    <button class="tool-btn" data-tool="hobbit" title="Left-click/drag: Spawn Hobbit Leaper • Right-click: Delete (7)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="9" r="3.5"/><circle cx="12" cy="16" r="4.2"/><path d="M9.5 21.5l1-1.5M14.5 21.5l-1-1.5"/>
+      </svg>
+      <span>Hobbit</span>
+    </button>
+    <button class="tool-btn" data-tool="zombie" title="Left-click/drag: Spawn Green Zombie (infects on kill!) • Right-click: Delete (8)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M16 11l5-1"/>
+      </svg>
+      <span>Zombie</span>
+    </button>
+    <button class="tool-btn" data-tool="sniper" title="Left-click/drag: Spawn Piercing Sniper (400 dmg!) • Right-click: Delete (9)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
+      </svg>
+      <span>Sniper</span>
+    </button>
+    <button class="tool-btn" data-tool="bomber" title="Left-click/drag: Spawn Fast Bomber (explodes on contact or death!) • Right-click: Delete (B)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="14" r="7"/><path d="M15 8l2-3"/><path d="M18 3l2 1M19 6l2 0"/>
+      </svg>
+      <span>Bomber</span>
+    </button>
+    <button class="tool-btn" data-tool="savage" title="Left-click/drag: Spawn Knife Savage (fast, leaps & slashes!) • Right-click: Delete (V)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 3L9 13l2 2L21 5z"/><path d="M9 13l-5 5 2 2 5-5"/>
+      </svg>
+      <span>Savage</span>
+    </button>
+    <button class="tool-btn" data-tool="arsenal" title="Left-click/drag: Spawn Arsenal (Helldiver armour + minigun + swirl smoke explosion!) • Right-click: Delete (A)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="9" width="11" height="7" rx="1.5"/><line x1="13" y1="10.5" x2="22" y2="10.5"/><line x1="13" y1="12.5" x2="22" y2="12.5"/><line x1="13" y1="14.5" x2="22" y2="14.5"/><path d="M5 16v4h4v-4"/>
+      </svg>
+      <span>Arsenal</span>
+    </button>
+    <button class="tool-btn" data-tool="bulk" title="Left-click/drag: Spawn Bulk (6-pack + huge floor-length arms + mega knockback punches!) • Right-click: Delete (K)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="5.5" r="3"/><path d="M5 9.5h14"/><path d="M5 9.5c-2 4-2 8-1 11.5"/><path d="M19 9.5c2 4 2 8 1 11.5"/><rect x="8.5" y="10" width="7" height="8" rx="1.5"/>
+      </svg>
+      <span>Bulk</span>
+    </button>
+    <button class="tool-btn" data-tool="flame" title="Left-click/drag: Spawn Flamethrower (swirling fire stream!) • Right-click: Delete (F)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2c2 3.5 5 6 5 10a5 5 0 0 1-10 0c0-2 1-4 2.5-5.5C9.5 9 11 9.5 11.5 8 12 6.5 11.5 4 12 2z"/>
+      </svg>
+      <span>Flame</span>
+    </button>
+    <button class="tool-btn" data-tool="basalt" title="Left-drag: Paint Basalt • Right-drag: Erase Basalt • [ / ] Size (0)">
+      <span class="basalt-chip"></span>
+      <span>Basalt</span>
+    </button>
+    <div class="divider"></div>
+    <label class="brush-wrap" title="Brush Size ([ / ])">
+      <span>Size</span>
+      <input type="range" id="brush-size" min="14" max="180" value="20" />
+    </label>
+    <div class="divider"></div>
+    <button class="tool-btn fight-btn" id="btn-fight" title="Start / Pause Battle (Enter)">
+      <span id="fight-label">▶ Fight</span>
+    </button>
+    <button class="tool-btn" id="btn-reset" title="Reset armies back to starting positions (R)">
+      <span>↺ Reset</span>
+    </button>
+    <button class="tool-btn" id="btn-clear" title="Clear all guys and Basalt">
+      <span>Clear</span>
+    </button>
+    <div class="divider"></div>
+    <div class="score-pill">
+      <span class="score-blue" id="score-blue">0</span>
+      <span class="score-vs">VS</span>
+      <span class="score-red" id="score-red">0</span>
+      <span class="score-zombie" id="score-zombie">• 0</span>
+    </div>
+    <button class="tool-btn" id="btn-mute" title="Toggle Sound (M)" style="padding: 0 9px;">🔊</button>
+  </div>
+
+  <div class="banner" id="banner">BLUE WINS!</div>
+  <canvas id="stage"></canvas>
+  <canvas id="gl-units"></canvas>
+  <div class="hint" id="hint">Left side = Blue • Right side = Red • Right-click: Delete • Space: Fight / Reset • Middle-drag: Pan</div>
+
+  <script src="js/noise.js"></script>
+  <script src="js/voronoi.js"></script>
+  <script src="js/terrain-engine.js"></script>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const glCanvas = document.getElementById('gl-units');
+      const gl = glCanvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
+      const hint = document.getElementById('hint');
+      const scoreBlueEl = document.getElementById('score-blue');
+      const scoreRedEl = document.getElementById('score-red');
+      const scoreZombieEl = document.getElementById('score-zombie');
+      const btnFight = document.getElementById('btn-fight');
+      const fightLabel = document.getElementById('fight-label');
+      const btnReset = document.getElementById('btn-reset');
+      const btnClear = document.getElementById('btn-clear');
+      const btnMute = document.getElementById('btn-mute');
+      const brushSizeInput = document.getElementById('brush-size');
+      const bannerEl = document.getElementById('banner');
+      const toolBtns = Array.from(document.querySelectorAll('[data-tool]'));
+
+      // -----------------------------------------------------------------------
+      // Battle Audio Engine: Real downloaded SFX (gun, bow, stomp, rpg_launch, rpg_boom) + soft melee hit!
+      // -----------------------------------------------------------------------
+      const SFX = (() => {
+        let ctxA = null;
+        let muted = false;
+        const buffers = { gun: null, bow: null, stomp: null, rpgLaunch: null, rpgBoom: null };
+        const lastPlayed = { gun: 0, bow: 0, hit: 0, stomp: 0, rpgLaunch: 0, rpgBoom: 0, jericho: 0 };
+
+        function ensure() {
+          if (!ctxA) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctxA = new AC();
+            loadBuffer('gun', 'sfx/gun.wav');
+            loadBuffer('bow', 'sfx/bow.ogg');
+            loadBuffer('stomp', 'sfx/stomp.ogg');
+            loadBuffer('rpgLaunch', 'sfx/rpg_launch.ogg');
+            loadBuffer('rpgBoom', 'sfx/rpg_boom.wav');
+          }
+          if (ctxA.state === 'suspended') ctxA.resume();
+          return ctxA;
+        }
+
+        async function loadBuffer(name, url) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const arr = await res.arrayBuffer();
+            if (ctxA) buffers[name] = await ctxA.decodeAudioData(arr);
+          } catch (_) {}
+        }
+
+        function playSample(name, vol, minGapMs, pitchMin, pitchMax) {
+          if (muted) return;
+          const now = performance.now();
+          if (now - lastPlayed[name] < minGapMs) return;
+          lastPlayed[name] = now;
+          const c = ensure();
+          if (!c || !buffers[name]) return;
+          const src = c.createBufferSource();
+          src.buffer = buffers[name];
+          src.playbackRate.value = pitchMin + Math.random() * (pitchMax - pitchMin);
+          const g = c.createGain();
+          g.gain.value = vol;
+          src.connect(g);
+          g.connect(c.destination);
+          src.start();
+        }
+
+        // Soft synthesized thud/pop for Fighter & Shield melee hits
+        function playSoftHit(heavy = false) {
+          if (muted) return;
+          const now = performance.now();
+          if (now - lastPlayed.hit < 42) return;
+          lastPlayed.hit = now;
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          const startF = heavy ? 135 : 175 + Math.random() * 35;
+          osc.frequency.setValueAtTime(startF, t);
+          osc.frequency.exponentialRampToValueAtTime(52, t + 0.085);
+
+          gain.gain.setValueAtTime(heavy ? 0.11 : 0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.095);
+        }
+
+        // Crisp high-speed Jericho micro-missile whizz (real bow whoosh pitched up + Doppler whistle sweep!)
+        function playJerichoWhizz() {
+          if (muted) return;
+          const now = performance.now();
+          if (now - lastPlayed.jericho < 95) return;
+          lastPlayed.jericho = now;
+          const c = ensure();
+          if (!c) return;
+          const t = c.currentTime;
+
+          // Real downloaded whoosh sample pitched up for crisp air-cutting zip
+          if (buffers.bow) {
+            const src = c.createBufferSource();
+            src.buffer = buffers.bow;
+            src.playbackRate.value = 1.55 + Math.random() * 0.45;
+            const g = c.createGain();
+            g.gain.value = 0.13;
+            src.connect(g);
+            g.connect(c.destination);
+            src.start(t);
+          }
+
+          // High-pitched Doppler missile whizz sweep
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'triangle';
+          const f0 = 920 + Math.random() * 480;
+          const f1 = f0 * (1.35 + Math.random() * 0.35);
+          const f2 = 420 + Math.random() * 220;
+          osc.frequency.setValueAtTime(f0, t);
+          osc.frequency.exponentialRampToValueAtTime(f1, t + 0.09);
+          osc.frequency.exponentialRampToValueAtTime(f2, t + 0.30);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.055, t + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.33);
+        }
+
+        return {
+          unlock: ensure,
+          gun: () => playSample('gun', 0.12, 75, 0.94, 1.10),
+          minigun: () => playSample('gun', 0.085, 42, 1.18, 1.38),
+          sniper: () => playSample('gun', 0.22, 90, 0.70, 0.80),
+          bow: () => playSample('bow', 0.16, 65, 0.90, 1.12),
+          stomp: () => playSample('stomp', 0.18, 160, 0.88, 1.06),
+          rpgLaunch: () => playSample('rpgLaunch', 0.16, 100, 0.92, 1.10),
+          flame: () => playSample('rpgLaunch', 0.08, 220, 1.25, 1.48),
+          paintBoom: () => playSample('rpgBoom', 0.18, 100, 0.90, 1.12),
+          jerichoWhizz: playJerichoWhizz,
+          hit: playSoftHit,
+          toggleMute: () => {
+            muted = !muted;
+            btnMute.textContent = muted ? '🔇' : '🔊';
+          },
+        };
+      })();
+      btnMute.addEventListener('click', () => SFX.toggleMute());
+
+      // Smooth Terrain Studio engine — Basalt only
+      const engine = new window.TerrainEngine();
+      engine.setActiveStyle('basalt');
+      engine.params.showGrid = true;
+      engine.params.waterGround = false;
+      engine.params.bgColor = '#e6d5b8';
+
+      let W = 0, H = 0, DPR = 1;
+      const camera = { x: 0, y: 0, zoom: 1.0 };
+
+      function resize() {
+        const prevW = W, prevH = H;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        glCanvas.width = canvas.width;
+        glCanvas.height = canvas.height;
+        if (gl) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        if (prevW === 0) {
+          camera.x = W * 0.5;
+          camera.y = H * 0.5;
+        } else {
+          camera.x += (W - prevW) * 0.5;
+          camera.y += (H - prevH) * 0.5;
+        }
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function screenToWorld(sx, sy) {
+        const { ySquash } = engine.getViewMetrics();
+        return {
+          x: (sx - camera.x) / camera.zoom,
+          y: (sy - camera.y) / (camera.zoom * ySquash),
+        };
+      }
+
+      let activeTool = 'spawn'; // 'spawn' | 'archer' | 'shield' | 'gun' | 'giant' | 'rpg' | 'hobbit' | 'basalt'
+      let spawnBrushSize = 20;
+      let basaltBrushSize = 46;
+      let spaceHeld = false;
+      let battleActive = false;
+      let savedFormation = null; // Snapshot of armies when Fight is pressed so Reset replays cleanly!
+      let screenShake = 0;
+
+      function syncBrushSlider() {
+        brushSizeInput.value = Math.round(activeTool === 'basalt' ? basaltBrushSize : spawnBrushSize);
+      }
+      brushSizeInput.addEventListener('input', () => {
+        const val = Number(brushSizeInput.value);
+        if (activeTool === 'basalt') basaltBrushSize = val;
+        else spawnBrushSize = val;
+      });
+
+      function setTool(tool) {
+        activeTool = tool;
+        toolBtns.forEach((b) => b.classList.toggle('active', b.dataset.tool === tool));
+        syncBrushSlider();
+        if (tool !== 'basalt') {
+          hint.textContent = tool === 'zombie'
+            ? 'Click/drag anywhere to spawn Green Zombies (they infect anyone they kill!) • Right-click: Delete • Space: Fight / Reset'
+            : 'Left side = Blue • Right side = Red • Right-click: Delete • [ / ]: Brush Size • Space: Fight / Reset';
+          canvas.style.cursor = 'crosshair';
+        } else {
+          hint.textContent = 'Left-drag: Paint Basalt • Right-drag: Erase Basalt • [ / ]: Size • Space: Fight / Reset';
+          canvas.style.cursor = 'none';
+        }
+      }
+
+      toolBtns.forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+      const TEAM_COLORS = {
+        blue: {
+          hi: [59, 130, 246],
+          lo: [23, 37, 84],
+          outHi: [29, 78, 216],
+          outLo: [12, 20, 48],
+          puff: 'rgba(59, 130, 246, ',
+        },
+        red: {
+          hi: [239, 68, 68],
+          lo: [69, 10, 10],
+          outHi: [153, 27, 27],
+          outLo: [38, 6, 6],
+          puff: 'rgba(239, 68, 68, ',
+        },
+        zombie: {
+          hi: [34, 197, 94],    // Bright zombie green (#22c55e)
+          lo: [10, 62, 28],
+          outHi: [21, 128, 61], // Darker green
+          outLo: [5, 46, 22],   // Crack color
+          puff: 'rgba(34, 197, 94, ',
+        },
+      };
+
+      function lerpRgb(a, b, t) {
+        const r = Math.round(a[0] + (b[0] - a[0]) * t);
+        const g = Math.round(a[1] + (b[1] - a[1]) * t);
+        const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+        return `rgb(${r}, ${g}, ${bl})`;
+      }
+
+      const guys = [];
+      let nextId = 1;
+      const puffs = [];
+      const arrows = [];       // Flying arcing bow lines
+      const bullets = [];      // Super fast yellow gun bullets!
+      const rockets = [];      // Flying RPG rockets!
+      const jerichos = [];     // Arsenal looping homing Jericho micro-missiles!
+      const paintDrops = [];   // Flying liquid paint droplets from RPG explosions!
+      const swirlSmokes = [];  // Arsenal zero-gravity swirling red->orange->yellow->grey curved-tail explosion!
+      const slashes = [];      // Savage close-up knife slash arcs!
+      const shockwaves = [];   // Giant stomp & RPG shockwave rings!
+      const debris = [];       // Bouncing shattered pieces (baked onto static floor once settled!)
+
+      // -----------------------------------------------------------------------
+      // 1. Baked Static Floor Canvas (0ms/frame for unlimited paint splats, stuck arrows, & settled debris!)
+      // -----------------------------------------------------------------------
+      const FLOOR_W = 3600;
+      const FLOOR_H = 2600;
+      const FLOOR_HALF_W = FLOOR_W * 0.5;
+      const FLOOR_HALF_H = FLOOR_H * 0.5;
+      const floorCanvas = document.createElement('canvas');
+      floorCanvas.width = FLOOR_W;
+      floorCanvas.height = FLOOR_H;
+      const floorCtx = floorCanvas.getContext('2d');
+      let floorHasMarks = false;
+
+      function clearFloorLayer() {
+        if (floorHasMarks) {
+          floorCtx.clearRect(0, 0, FLOOR_W, FLOOR_H);
+          floorHasMarks = false;
+        }
+      }
+
+      function stampPaintSplatToFloor(x, y, blobs, col) {
+        const fx = x + FLOOR_HALF_W;
+        const fy = y + FLOOR_HALF_H;
+        if (fx < -60 || fx > FLOOR_W + 60 || fy < -60 || fy > FLOOR_H + 60) return;
+        floorCtx.fillStyle = col;
+        for (let b = 0; b < blobs.length; b++) {
+          const bl = blobs[b];
+          floorCtx.beginPath();
+          floorCtx.ellipse(fx + bl.dx, fy + bl.dy, bl.rx, bl.ry, 0, 0, Math.PI * 2);
+          floorCtx.fill();
+        }
+        floorHasMarks = true;
+      }
+
+      function stampStuckArrowToFloor(x, y, ang, col) {
+        const fx = x + FLOOR_HALF_W;
+        const fy = y + FLOOR_HALF_H;
+        if (fx < -20 || fx > FLOOR_W + 20 || fy < -20 || fy > FLOOR_H + 20) return;
+        // Tiny 90% transparent ground implant circle
+        floorCtx.fillStyle = 'rgba(20, 18, 15, 0.10)';
+        floorCtx.beginPath();
+        floorCtx.ellipse(fx, fy, 4.2, 2.2, 0, 0, Math.PI * 2);
+        floorCtx.fill();
+        // 75% exposed line (25% buried into the ground!)
+        floorCtx.strokeStyle = col;
+        floorCtx.lineCap = 'round';
+        floorCtx.lineWidth = 2.4;
+        floorCtx.beginPath();
+        floorCtx.moveTo(fx, fy);
+        floorCtx.lineTo(fx - Math.cos(ang) * 11.2, fy - Math.sin(ang) * 11.2);
+        floorCtx.stroke();
+        floorHasMarks = true;
+      }
+
+      function stampDebrisToFloor(d) {
+        const fx = d.x + FLOOR_HALF_W;
+        const fy = d.y + FLOOR_HALF_H;
+        if (fx < -20 || fx > FLOOR_W + 20 || fy < -20 || fy > FLOOR_H + 20) return;
+        floorCtx.save();
+        floorCtx.translate(fx, fy);
+        floorCtx.rotate(d.rot);
+        if (d.kind === 'eye') {
+          const er = d.eyeR || 3.6;
+          floorCtx.fillStyle = '#ffffff';
+          floorCtx.beginPath();
+          floorCtx.arc(0, 0, er, 0, Math.PI * 2);
+          floorCtx.fill();
+          floorCtx.fillStyle = '#111114';
+          floorCtx.beginPath();
+          floorCtx.arc(er * 0.3, er * 0.06, er * 0.48, 0, Math.PI * 2);
+          floorCtx.fill();
+        } else {
+          floorCtx.fillStyle = d.col;
+          floorCtx.beginPath();
+          floorCtx.moveTo(d.verts[0][0], d.verts[0][1]);
+          for (let v = 1; v < d.verts.length; v++) {
+            floorCtx.lineTo(d.verts[v][0], d.verts[v][1]);
+          }
+          floorCtx.closePath();
+          floorCtx.fill();
+        }
+        floorCtx.restore();
+        floorHasMarks = true;
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. Spatial Hash Grid (36px fine cells -> O(N) even in 4,000-unit mosh pits!)
+      // -----------------------------------------------------------------------
+      const GRID_SIZE = 36;
+      const spatialGrid = new Map();
+      const teamLists = { blue: [], red: [], zombie: [] };
+
+      function rebuildSpatialGrid() {
+        spatialGrid.clear();
+        teamLists.blue.length = 0;
+        teamLists.red.length = 0;
+        teamLists.zombie.length = 0;
+        for (let i = 0; i < guys.length; i++) {
+          const g = guys[i];
+          teamLists[g.team].push(g);
+          const cx = Math.floor(g.x / GRID_SIZE);
+          const cy = Math.floor(g.y / GRID_SIZE);
+          const key = (cx + 32768) * 65536 + (cy + 32768);
+          let cell = spatialGrid.get(key);
+          if (!cell) {
+            cell = [];
+            spatialGrid.set(key, cell);
+          }
+          cell.push(g);
+        }
+      }
+
+      function forEachGuyInRadius(wx, wy, radius, fn) {
+        const minCx = Math.floor((wx - radius) / GRID_SIZE);
+        const maxCx = Math.floor((wx + radius) / GRID_SIZE);
+        const minCy = Math.floor((wy - radius) / GRID_SIZE);
+        const maxCy = Math.floor((wy + radius) / GRID_SIZE);
+        for (let cy = minCy; cy <= maxCy; cy++) {
+          for (let cx = minCx; cx <= maxCx; cx++) {
+            const cell = spatialGrid.get((cx + 32768) * 65536 + (cy + 32768));
+            if (!cell) continue;
+            for (let i = 0; i < cell.length; i++) {
+              if (fn(cell[i]) === true) return;
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 2b. Rust -> WebAssembly Zero-GC Separation Physics Accelerator (sfx/sim_wasm.wasm)
+      // -----------------------------------------------------------------------
+      let wasmSim = null;
+      (async () => {
+        try {
+          const res = await fetch('sfx/sim_wasm.wasm');
+          if (!res.ok) return;
+          const bytes = await res.arrayBuffer();
+          const { instance } = await WebAssembly.instantiate(bytes, {});
+          const exp = instance.exports;
+          const mem = exp.memory.buffer;
+          wasmSim = {
+            solve: exp.solve_separation,
+            posX: new Float32Array(mem, exp.get_pos_x_ptr(), 16384),
+            posY: new Float32Array(mem, exp.get_pos_y_ptr(), 16384),
+            rad:  new Float32Array(mem, exp.get_rad_ptr(), 16384),
+          };
+          console.log('[Rust WASM] Zero-GC separation solver active!');
+        } catch (e) {
+          console.warn('[Rust WASM] Fallback to JS separation:', e);
+        }
+      })();
+
+      // -----------------------------------------------------------------------
+      // 3. Offscreen Unit Sprite Cache (1 drawImage blit instead of 25 vector paths per guy!)
+      // -----------------------------------------------------------------------
+      const SPRITE_W = 220;
+      const SPRITE_H = 220;
+      const SPRITE_OX = 100; // Local x=0 maps to SPRITE_OX
+      const SPRITE_OY = 204; // Local y=0 (feet) maps to SPRITE_OY
+      const SPRITE_RES = 1.5; // Crisp high-DPI pre-render
+      const spriteCache = new Map();
+
+      function getUnitSprite(team, unitType, isFlash, rpgLoaded, bakedEye = false) {
+        const key = `${team}|${unitType}|${isFlash ? 1 : 0}|${unitType === 'rpg' ? (rpgLoaded ? 1 : 0) : 0}|${bakedEye ? 1 : 0}`;
+        let cached = spriteCache.get(key);
+        if (cached) return cached;
+
+        const c = document.createElement('canvas');
+        c.width = Math.round(SPRITE_W * SPRITE_RES);
+        c.height = Math.round(SPRITE_H * SPRITE_RES);
+        const sctx = c.getContext('2d');
+        sctx.scale(SPRITE_RES, SPRITE_RES);
+        sctx.translate(SPRITE_OX, SPRITE_OY);
+
+        const tc = TEAM_COLORS[team];
+        const bodyColor = isFlash ? '#ffffff' : `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+        const isHobbit = unitType === 'hobbit';
+        const headX = 1;
+        const headY = isHobbit ? -102 : -136;
+
+        sctx.strokeStyle = bodyColor;
+        sctx.fillStyle = bodyColor;
+        sctx.lineCap = 'round';
+        sctx.lineJoin = 'round';
+
+        // Legs + feet
+        sctx.lineWidth = 7.6;
+        sctx.beginPath();
+        sctx.moveTo(-12, -36);
+        sctx.bezierCurveTo(-10, -18, -14, -8, -16, -3);
+        sctx.stroke();
+        sctx.lineWidth = 8.0;
+        sctx.beginPath();
+        sctx.moveTo(-17, -2);
+        sctx.lineTo(-4, -2);
+        sctx.stroke();
+
+        sctx.lineWidth = 7.6;
+        sctx.beginPath();
+        sctx.moveTo(12, -36);
+        sctx.bezierCurveTo(14, -18, 12, -8, 8, -3);
+        sctx.stroke();
+        sctx.lineWidth = 8.0;
+        sctx.beginPath();
+        sctx.moveTo(7, -2);
+        sctx.lineTo(20, -2);
+        sctx.stroke();
+
+        // Arms & weapon
+        sctx.lineWidth = 7.6;
+        if (unitType === 'archer') {
+          const bowX = 36, bowY = -126;
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.quadraticCurveTo(4, -108, bowX - 16, bowY + 12);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(bowX - 16, bowY + 12, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(28, -108, bowX + 6, bowY - 4);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(bowX + 6, bowY - 4, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.save();
+          sctx.translate(bowX, bowY);
+          sctx.rotate(-0.76);
+          sctx.strokeStyle = bodyColor;
+          sctx.lineWidth = 7.4;
+          sctx.beginPath();
+          sctx.moveTo(-9, -48);
+          sctx.quadraticCurveTo(32, 0, -9, 48);
+          sctx.stroke();
+          sctx.lineWidth = 3.2;
+          sctx.beginPath();
+          sctx.moveTo(-9, -48);
+          sctx.lineTo(-20, 0);
+          sctx.lineTo(-9, 48);
+          sctx.stroke();
+          sctx.restore();
+        } else if (unitType === 'shield') {
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.bezierCurveTo(-34, -94, -44, -80, -43, -64);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-43, -62, 7.2, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(28, -94, 34, -84);
+          sctx.stroke();
+        } else if (unitType === 'gun') {
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.bezierCurveTo(-34, -94, -44, -80, -43, -64);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-43, -62, 7.2, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(30, -98, 45, -96);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(46, -96, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.save();
+          sctx.translate(46, -96);
+          sctx.fillStyle = isFlash ? '#ffffff' : '#14161a';
+          sctx.beginPath();
+          sctx.moveTo(-4, -2);
+          sctx.lineTo(8, -2);
+          sctx.lineTo(5, 18);
+          sctx.lineTo(-7, 18);
+          sctx.closePath();
+          sctx.fill();
+          sctx.beginPath();
+          sctx.roundRect(-6, -13, 34, 13, 3);
+          sctx.fill();
+          sctx.restore();
+
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (unitType === 'sniper') {
+          // Both hands hold a sleek long black sniper rifle with mounted scope!
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.quadraticCurveTo(2, -98, 12, -94);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(13, -94, 6.4, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(32, -98, 46, -96);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(47, -96, 6.4, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.save();
+          sctx.translate(16, -101);
+          const rifleDark = isFlash ? '#ffffff' : '#0f1115';
+          const rifleMid  = isFlash ? '#ffffff' : '#262b34';
+
+          // Stock (rear)
+          sctx.fillStyle = rifleMid;
+          sctx.beginPath();
+          sctx.moveTo(-34, -4);
+          sctx.lineTo(-8, -6);
+          sctx.lineTo(-8, 6);
+          sctx.lineTo(-36, 11);
+          sctx.closePath();
+          sctx.fill();
+
+          // Receiver body + grip
+          sctx.fillStyle = rifleDark;
+          sctx.fillRect(-10, -7, 44, 12);
+          sctx.fillRect(-6, 5, 8, 12);
+
+          // Long sleek sniper barrel + muzzle brake
+          sctx.fillRect(32, -5.5, 62, 6.5);
+          sctx.fillStyle = rifleMid;
+          sctx.fillRect(90, -7, 10, 9.5);
+
+          // Mounted sniper scope on top
+          sctx.fillStyle = rifleDark;
+          sctx.fillRect(6, -12, 4, 5);
+          sctx.fillRect(22, -12, 4, 5);
+          sctx.fillStyle = rifleMid;
+          sctx.beginPath();
+          sctx.roundRect(-2, -19, 36, 8.5, 3);
+          sctx.fill();
+          sctx.restore();
+
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (unitType === 'rpg') {
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.quadraticCurveTo(-2, -108, 6, -110);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(7, -110, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(26, -106, 30, -110);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(31, -110, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.save();
+          sctx.translate(14, -120);
+          const blkTube = isFlash ? '#ffffff' : '#242830';
+          const blkDeep = isFlash ? '#ffffff' : '#0b0d11';
+          const rpgGreen = isFlash ? '#ffffff' : '#3f7d3a';
+
+          sctx.fillStyle = blkDeep;
+          sctx.beginPath();
+          sctx.moveTo(-46, -11);
+          sctx.lineTo(-34, -7);
+          sctx.lineTo(-34, 7);
+          sctx.lineTo(-46, 11);
+          sctx.closePath();
+          sctx.fill();
+
+          sctx.fillStyle = blkTube;
+          sctx.beginPath();
+          sctx.roundRect(-36, -7.5, 76, 15, 3);
+          sctx.fill();
+
+          sctx.fillStyle = blkDeep;
+          sctx.fillRect(-10, 7, 8, 13);
+          sctx.fillRect(14, 7, 8, 13);
+          sctx.fillRect(-20, -8.5, 6, 17);
+          sctx.fillRect(28, -8.5, 8, 17);
+          sctx.fillRect(20, -14, 4, 7);
+
+          if (rpgLoaded) {
+            sctx.fillStyle = rpgGreen;
+            sctx.beginPath();
+            sctx.moveTo(39, -5);
+            sctx.lineTo(52, -11.5);
+            sctx.lineTo(74, 0);
+            sctx.lineTo(52, 11.5);
+            sctx.lineTo(39, 5);
+            sctx.closePath();
+            sctx.fill();
+          }
+          sctx.restore();
+
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (unitType === 'bomber') {
+          // Both arms hug a chunky black cartoon bomb with lit fuse in front!
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.quadraticCurveTo(4, -92, 22, -88);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(28, -94, 38, -88);
+          sctx.stroke();
+
+          // Big round black bomb held out in front
+          const bx = 36, by = -84;
+          sctx.fillStyle = isFlash ? '#ffffff' : '#14161a';
+          sctx.beginPath();
+          sctx.arc(bx, by, 24, 0, Math.PI * 2);
+          sctx.fill();
+          // Little bomb cap
+          sctx.fillStyle = isFlash ? '#ffffff' : '#334155';
+          sctx.fillRect(bx - 6, by - 29, 12, 8);
+          // Curved lit fuse
+          sctx.strokeStyle = isFlash ? '#ffffff' : '#b45309';
+          sctx.lineWidth = 4.2;
+          sctx.beginPath();
+          sctx.moveTo(bx, by - 29);
+          sctx.quadraticCurveTo(bx + 10, by - 44, bx + 20, by - 38);
+          sctx.stroke();
+          // Glowing orange-yellow fuse spark
+          sctx.fillStyle = isFlash ? '#ffffff' : '#facc15';
+          sctx.beginPath();
+          sctx.arc(bx + 21, by - 38, 6.5, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = isFlash ? '#ffffff' : '#fb923c';
+          sctx.beginPath();
+          sctx.arc(bx + 21, by - 38, 3.5, 0, Math.PI * 2);
+          sctx.fill();
+
+          // Hands gripping sides of bomb
+          sctx.fillStyle = bodyColor;
+          sctx.beginPath();
+          sctx.arc(bx - 18, by + 2, 6.8, 0, Math.PI * 2);
+          sctx.arc(bx + 18, by + 2, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.strokeStyle = bodyColor;
+        } else if (unitType === 'savage') {
+          // Back arm bent ready to pounce
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.bezierCurveTo(-36, -96, -46, -84, -42, -68);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-42, -66, 7.0, 0, Math.PI * 2);
+          sctx.fill();
+
+          // Front arm thrust forward holding a wicked combat knife!
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(32, -96, 46, -88);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(47, -88, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          // Sharp curved combat knife
+          sctx.save();
+          sctx.translate(48, -88);
+          sctx.rotate(-0.32);
+          // Dark grip + crossguard
+          sctx.fillStyle = isFlash ? '#ffffff' : '#1e222a';
+          sctx.fillRect(-10, -4, 14, 8);
+          sctx.fillStyle = isFlash ? '#ffffff' : '#475569';
+          sctx.fillRect(3, -8, 4.5, 16);
+          // Steel blade
+          sctx.fillStyle = isFlash ? '#ffffff' : '#cbd5e1';
+          sctx.beginPath();
+          sctx.moveTo(7, -5.5);
+          sctx.lineTo(36, -6.5);
+          sctx.quadraticCurveTo(47, -3, 52, 2);
+          sctx.quadraticCurveTo(34, 7.5, 7, 5.5);
+          sctx.closePath();
+          sctx.fill();
+          // Bright metallic edge gleam
+          sctx.fillStyle = isFlash ? '#ffffff' : '#f8fafc';
+          sctx.beginPath();
+          sctx.moveTo(8, -4.5);
+          sctx.lineTo(35, -5.2);
+          sctx.lineTo(48, 1);
+          sctx.lineTo(30, -1.5);
+          sctx.lineTo(8, -1.5);
+          sctx.closePath();
+          sctx.fill();
+          sctx.restore();
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (unitType === 'arsenal') {
+          // Flowing black & team-shaded Helldiver cape behind the body!
+          const capeDark = isFlash ? '#ffffff' : '#14171e';
+          const teamHi   = isFlash ? '#ffffff' : `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+          const armorMid = isFlash ? '#ffffff' : '#333b48';
+          const podGrey  = isFlash ? '#ffffff' : '#64748b';
+          sctx.fillStyle = capeDark;
+          sctx.beginPath();
+          sctx.moveTo(-14, -108);
+          sctx.quadraticCurveTo(-56, -86, -64, -10);
+          sctx.lineTo(-22, -16);
+          sctx.quadraticCurveTo(-18, -64, -6, -98);
+          sctx.closePath();
+          sctx.fill();
+          // Team-shaded stripe along cape hem
+          sctx.strokeStyle = teamHi;
+          sctx.lineWidth = 4.2;
+          sctx.beginPath();
+          sctx.moveTo(-59, -18);
+          sctx.lineTo(-25, -22);
+          sctx.stroke();
+
+          // Little Jericho Missile Pod Backpack mounted behind shoulders!
+          sctx.fillStyle = armorMid;
+          sctx.beginPath();
+          sctx.roundRect(-48, -134, 24, 34, 5);
+          sctx.fill();
+          sctx.fillStyle = capeDark;
+          sctx.fillRect(-45, -131, 18, 28);
+          // 4 little grey Jericho micro-missile warheads peeking out the top!
+          sctx.fillStyle = podGrey;
+          sctx.beginPath();
+          sctx.arc(-41, -135, 3.6, 0, Math.PI * 2);
+          sctx.arc(-34, -137, 3.6, 0, Math.PI * 2);
+          sctx.arc(-28, -135, 3.6, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = teamHi;
+          sctx.fillRect(-48, -110, 24, 4);
+
+          // Armored back arm supporting the rotary minigun
+          sctx.strokeStyle = armorMid;
+          sctx.lineWidth = 8.4;
+          sctx.beginPath();
+          sctx.moveTo(-14, -100);
+          sctx.quadraticCurveTo(4, -84, 24, -76);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.moveTo(14, -100);
+          sctx.quadraticCurveTo(32, -88, 42, -74);
+          sctx.stroke();
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (unitType === 'bulk') {
+          // MASSIVE muscular gorilla-like arms that hang all the way down to the floor!
+          sctx.lineWidth = 22;
+          sctx.beginPath();
+          sctx.moveTo(-22, -102);
+          sctx.bezierCurveTo(-58, -94, -68, -50, -60, -10);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-59, -8, 17, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(22, -102);
+          sctx.bezierCurveTo(60, -94, 70, -50, 62, -10);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(61, -8, 17, 0, Math.PI * 2);
+          sctx.fill();
+          // Giant bulging shoulder delts
+          sctx.beginPath();
+          sctx.ellipse(-34, -102, 18, 15, -0.2, 0, Math.PI * 2);
+          sctx.ellipse(34, -102, 18, 15, 0.2, 0, Math.PI * 2);
+          sctx.fill();
+        } else if (unitType === 'flame') {
+          // Pressurized fuel tank backpack behind body
+          const tankDark = isFlash ? '#ffffff' : '#1e222a';
+          const tankRed  = isFlash ? '#ffffff' : '#dc2626';
+          const steel    = isFlash ? '#ffffff' : '#64748b';
+          sctx.fillStyle = tankRed;
+          sctx.beginPath();
+          sctx.roundRect(-48, -112, 22, 46, 9);
+          sctx.fill();
+          sctx.fillStyle = tankDark;
+          sctx.fillRect(-48, -96, 22, 6);
+          sctx.fillRect(-48, -80, 22, 6);
+          sctx.fillRect(-41, -118, 8, 8);
+          // Fuel hose looping to the flamethrower
+          sctx.strokeStyle = tankDark;
+          sctx.lineWidth = 5.0;
+          sctx.beginPath();
+          sctx.moveTo(-36, -66);
+          sctx.quadraticCurveTo(-18, -50, 12, -74);
+          sctx.stroke();
+
+          // Both arms holding the chunky flamethrower
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+          sctx.lineWidth = 7.6;
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.quadraticCurveTo(4, -92, 18, -84);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(19, -84, 6.6, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.quadraticCurveTo(32, -94, 46, -86);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(47, -86, 6.6, 0, Math.PI * 2);
+          sctx.fill();
+
+          // Flamethrower body + barrel + pilot flame tip
+          sctx.save();
+          sctx.translate(18, -88);
+          sctx.fillStyle = tankDark;
+          sctx.beginPath();
+          sctx.roundRect(-8, -8, 38, 16, 4);
+          sctx.fill();
+          // Under-barrel canister
+          sctx.fillStyle = tankRed;
+          sctx.beginPath();
+          sctx.roundRect(12, 6, 24, 11, 4);
+          sctx.fill();
+          // Long steel nozzle + shroud
+          sctx.fillStyle = steel;
+          sctx.fillRect(28, -5.5, 42, 9);
+          sctx.fillStyle = tankDark;
+          sctx.fillRect(62, -7.5, 11, 13);
+          // Flickering pilot flame at tip
+          sctx.fillStyle = isFlash ? '#ffffff' : '#f97316';
+          sctx.beginPath();
+          sctx.arc(77, -1, 6.2, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = isFlash ? '#ffffff' : '#facc15';
+          sctx.beginPath();
+          sctx.arc(77, -1, 3.4, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.restore();
+          sctx.strokeStyle = bodyColor;
+          sctx.fillStyle = bodyColor;
+        } else if (isHobbit) {
+          sctx.beginPath();
+          sctx.moveTo(-16, -78);
+          sctx.bezierCurveTo(-36, -74, -44, -60, -42, -46);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-42, -44, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(16, -78);
+          sctx.bezierCurveTo(36, -74, 44, -60, 42, -46);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(42, -44, 6.8, 0, Math.PI * 2);
+          sctx.fill();
+        } else {
+          sctx.beginPath();
+          sctx.moveTo(-13, -100);
+          sctx.bezierCurveTo(-36, -94, -46, -80, -45, -62);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(-45, -60, 7.2, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(13, -100);
+          sctx.bezierCurveTo(36, -94, 46, -80, 45, -62);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(45, -60, 7.2, 0, Math.PI * 2);
+          sctx.fill();
+        }
+
+        // Stacked balls
+        sctx.beginPath();
+        sctx.ellipse(-1, -58, 31, 29, 0, 0, Math.PI * 2);
+        sctx.fill();
+        if (!isHobbit) {
+          sctx.beginPath();
+          sctx.ellipse(0, -98, 19, 17, 0, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.beginPath();
+        sctx.ellipse(headX, headY, 28, 26.5, 0, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Smooth nose nub
+        sctx.lineWidth = 12.5;
+        sctx.beginPath();
+        sctx.moveTo(headX + 21, headY + 3);
+        sctx.lineTo(headX + 37, headY + 3.5);
+        sctx.stroke();
+
+        // Optional baked eye for ultra-fast mega-battle mode (>600 units = 1 single drawImage per guy!)
+        if (bakedEye) {
+          sctx.fillStyle = '#ffffff';
+          sctx.beginPath();
+          sctx.ellipse(headX + 2.5, headY - 2, 14.8, 15.6, 0, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = isFlash ? '#ffffff' : '#111114';
+          sctx.beginPath();
+          sctx.ellipse(headX + 6.5, headY - 2, 7.2, 7.6, 0, 0, Math.PI * 2);
+          sctx.fill();
+        }
+
+        // Savage warrior headband (with flowing tail!)
+        if (unitType === 'savage') {
+          const bandCol = isFlash ? '#ffffff' : `rgb(${tc.outHi[0]}, ${tc.outHi[1]}, ${tc.outHi[2]})`;
+          sctx.fillStyle = bandCol;
+          sctx.beginPath();
+          sctx.moveTo(headX - 24, headY - 12);
+          sctx.quadraticCurveTo(headX - 44, headY - 18, headX - 54, headY - 4);
+          sctx.quadraticCurveTo(headX - 40, headY - 8, headX - 24, headY - 6);
+          sctx.closePath();
+          sctx.fill();
+          sctx.strokeStyle = bandCol;
+          sctx.lineWidth = 6.5;
+          sctx.beginPath();
+          sctx.moveTo(headX - 25, headY - 12);
+          sctx.quadraticCurveTo(headX + 2, headY - 18, headX + 26, headY - 10);
+          sctx.stroke();
+        }
+
+        // Bulk's defined 6-pack abs + pecs!
+        if (unitType === 'bulk' && !isFlash) {
+          const abDark = `rgb(${tc.outHi[0]}, ${tc.outHi[1]}, ${tc.outHi[2]})`;
+          sctx.strokeStyle = abDark;
+          sctx.lineCap = 'round';
+          sctx.lineWidth = 3.2;
+          // Broad pec line
+          sctx.beginPath();
+          sctx.moveTo(-22, -96);
+          sctx.quadraticCurveTo(-10, -90, 0, -94);
+          sctx.quadraticCurveTo(10, -90, 22, -96);
+          sctx.stroke();
+          // 6-pack abs (2 columns x 3 rows)
+          sctx.fillStyle = abDark;
+          const abRows = [-82, -68, -54];
+          for (let r = 0; r < 3; r++) {
+            sctx.beginPath();
+            sctx.roundRect(-14, abRows[r], 11.5, 9.5, 3.5);
+            sctx.roundRect(2.5, abRows[r], 11.5, 9.5, 3.5);
+            sctx.fill();
+          }
+        }
+
+        // Arsenal Helldiver Armour + Rotary Minigun (black, grey, and team red/blue shades!)
+        if (unitType === 'arsenal') {
+          const armorDark = isFlash ? '#ffffff' : '#14171e';
+          const armorMid  = isFlash ? '#ffffff' : '#333b48';
+          const steel     = isFlash ? '#ffffff' : '#64748b';
+          const teamMain  = isFlash ? '#ffffff' : `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+          const teamDark  = isFlash ? '#ffffff' : `rgb(${tc.outHi[0]}, ${tc.outHi[1]}, ${tc.outHi[2]})`;
+          const teamGlow  = isFlash ? '#ffffff' : `rgb(${Math.min(255, tc.hi[0] + 65)}, ${Math.min(255, tc.hi[1] + 65)}, ${Math.min(255, tc.hi[2] + 65)})`;
+
+          // Heavy Helldiver chestplate & waist armor
+          sctx.fillStyle = armorDark;
+          sctx.beginPath();
+          sctx.roundRect(-27, -108, 54, 52, 12);
+          sctx.fill();
+          // Team-shaded chest stripes + badge
+          sctx.strokeStyle = teamMain;
+          sctx.lineWidth = 4.0;
+          sctx.beginPath();
+          sctx.moveTo(-18, -96);
+          sctx.lineTo(18, -96);
+          sctx.moveTo(-14, -64);
+          sctx.lineTo(14, -64);
+          sctx.stroke();
+          sctx.fillStyle = teamDark;
+          sctx.beginPath();
+          sctx.arc(0, -80, 8.5, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = teamMain;
+          sctx.beginPath();
+          sctx.arc(0, -80, 5.0, 0, Math.PI * 2);
+          sctx.fill();
+
+          // Bulky armored shoulder pauldrons with team trim
+          sctx.fillStyle = armorMid;
+          sctx.beginPath();
+          sctx.ellipse(-25, -102, 15, 11, -0.25, 0, Math.PI * 2);
+          sctx.ellipse(24, -102, 15, 11, 0.25, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.strokeStyle = teamMain;
+          sctx.lineWidth = 3.2;
+          sctx.beginPath();
+          sctx.arc(-25, -102, 11, Math.PI * 1.1, Math.PI * 1.9);
+          sctx.stroke();
+          sctx.beginPath();
+          sctx.arc(24, -102, 11, Math.PI * 1.1, Math.PI * 1.9);
+          sctx.stroke();
+
+          // Iconic Helldiver Tactical Helmet with glowing team-shaded visor!
+          sctx.save();
+          sctx.translate(headX, headY);
+          sctx.fillStyle = armorDark;
+          sctx.beginPath();
+          sctx.arc(0, -2, 31.5, 0, Math.PI * 2);
+          sctx.fill();
+          // Top crest ridge in team color
+          sctx.fillStyle = teamMain;
+          sctx.beginPath();
+          sctx.roundRect(-6, -34, 14, 11, 4);
+          sctx.fill();
+          // Metallic grey face guard cheek plate
+          sctx.fillStyle = armorMid;
+          sctx.beginPath();
+          sctx.moveTo(-26, 6);
+          sctx.lineTo(28, 6);
+          sctx.quadraticCurveTo(24, 24, 2, 26);
+          sctx.quadraticCurveTo(-22, 24, -26, 6);
+          sctx.closePath();
+          sctx.fill();
+          // Glowing team-shaded Helldiver visor slit
+          sctx.fillStyle = teamMain;
+          sctx.beginPath();
+          sctx.moveTo(-10, -10);
+          sctx.lineTo(29, -8);
+          sctx.lineTo(26, 4);
+          sctx.lineTo(-6, 2);
+          sctx.closePath();
+          sctx.fill();
+          // Bright visor highlight
+          sctx.fillStyle = teamGlow;
+          sctx.fillRect(6, -7, 16, 3.5);
+          sctx.restore();
+
+          // Heavy Rotary Minigun slung across the front!
+          sctx.save();
+          sctx.translate(22, -72);
+          // Ammo drum underneath
+          sctx.fillStyle = armorMid;
+          sctx.beginPath();
+          sctx.roundRect(-10, 8, 22, 18, 5);
+          sctx.fill();
+          sctx.fillStyle = teamDark;
+          sctx.fillRect(-4, 12, 10, 10);
+          // Main minigun motor housing
+          sctx.fillStyle = armorDark;
+          sctx.beginPath();
+          sctx.roundRect(-22, -12, 42, 22, 4);
+          sctx.fill();
+          // Top carry handle
+          sctx.strokeStyle = armorMid;
+          sctx.lineWidth = 4.5;
+          sctx.beginPath();
+          sctx.moveTo(-14, -12);
+          sctx.lineTo(-10, -22);
+          sctx.lineTo(14, -22);
+          sctx.lineTo(16, -12);
+          sctx.stroke();
+          // 4 long spinning rotary barrels
+          sctx.fillStyle = steel;
+          sctx.fillRect(19, -9.5, 58, 3.4);
+          sctx.fillRect(19, -3.5, 58, 3.4);
+          sctx.fillRect(19,  2.5, 58, 3.4);
+          sctx.fillRect(19,  7.5, 58, 3.0);
+          // Barrel clamp rings
+          sctx.fillStyle = armorDark;
+          sctx.fillRect(36, -11, 6, 23);
+          sctx.fillRect(62, -11, 7, 23);
+          sctx.fillStyle = teamMain;
+          sctx.fillRect(64, -11, 2.5, 23);
+          // Under-barrel flamethrower nozzle + pilot flame
+          sctx.fillStyle = armorMid;
+          sctx.fillRect(18, 12, 46, 5.5);
+          sctx.fillStyle = armorDark;
+          sctx.fillRect(58, 11, 8, 7.5);
+          sctx.fillStyle = isFlash ? '#ffffff' : '#f97316';
+          sctx.beginPath();
+          sctx.arc(69, 14.5, 4.5, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.restore();
+        }
+
+        // Knight Helmet + Heater Shield (2-color palette!)
+        if (unitType === 'shield') {
+          const teamMain = isFlash ? '#ffffff' : `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+          const teamDark = isFlash ? '#ffffff' : `rgb(${tc.outHi[0]}, ${tc.outHi[1]}, ${tc.outHi[2]})`;
+
+          sctx.save();
+          sctx.translate(headX, headY);
+          sctx.fillStyle = teamMain;
+          sctx.beginPath();
+          sctx.moveTo(-8, -26);
+          sctx.quadraticCurveTo(-24, -46, -40, -34);
+          sctx.quadraticCurveTo(-28, -26, -16, -22);
+          sctx.closePath();
+          sctx.fill();
+
+          sctx.fillStyle = teamDark;
+          sctx.beginPath();
+          sctx.arc(0, -3, 30, Math.PI * 0.96, Math.PI * 2.02);
+          sctx.lineTo(28, -10);
+          sctx.quadraticCurveTo(10, -17, -14, -14);
+          sctx.quadraticCurveTo(-26, -8, -30, 8);
+          sctx.closePath();
+          sctx.fill();
+
+          sctx.strokeStyle = teamMain;
+          sctx.lineWidth = 4.2;
+          sctx.beginPath();
+          sctx.moveTo(-26, -1);
+          sctx.quadraticCurveTo(-14, -14, 26, -12);
+          sctx.stroke();
+          sctx.restore();
+
+          sctx.save();
+          sctx.translate(40, -80);
+          sctx.rotate(0.06);
+          sctx.beginPath();
+          sctx.moveTo(-18, -36);
+          sctx.quadraticCurveTo(2, -41, 20, -34);
+          sctx.lineTo(22, 4);
+          sctx.quadraticCurveTo(18, 28, 1, 42);
+          sctx.quadraticCurveTo(-16, 28, -20, 4);
+          sctx.closePath();
+          sctx.fillStyle = teamDark;
+          sctx.fill();
+
+          sctx.beginPath();
+          sctx.moveTo(-12, -28);
+          sctx.quadraticCurveTo(2, -32, 14, -26);
+          sctx.lineTo(15, 2);
+          sctx.quadraticCurveTo(12, 20, 1, 31);
+          sctx.quadraticCurveTo(-10, 20, -13, 2);
+          sctx.closePath();
+          sctx.fillStyle = teamMain;
+          sctx.fill();
+
+          sctx.strokeStyle = teamDark;
+          sctx.lineWidth = 5.0;
+          sctx.beginPath();
+          sctx.moveTo(1, -27);
+          sctx.lineTo(1, 30);
+          sctx.moveTo(-12, -4);
+          sctx.lineTo(14, -4);
+          sctx.stroke();
+          sctx.restore();
+        }
+
+        spriteCache.set(key, c);
+        return c;
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. WebGL2 Hardware-Instanced Sprite Renderer (1 single GPU draw call for 10,000+ units!)
+      // -----------------------------------------------------------------------
+      const GLInstanced = (() => {
+        if (!gl) return null;
+
+        const ATLAS_COLS = 10;
+        const ATLAS_ROWS = 10;
+        const TILE_PX = 200;
+        const ATLAS_SIZE = ATLAS_COLS * TILE_PX; // 2000x2000 (100 tiles)
+        const atlasCanvas = document.createElement('canvas');
+        atlasCanvas.width = ATLAS_SIZE;
+        atlasCanvas.height = ATLAS_SIZE;
+        const atlasCtx = atlasCanvas.getContext('2d');
+        const tileMap = new Map();
+        let nextTile = 0;
+        let atlasDirty = false;
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ATLAS_SIZE, ATLAS_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+        const vsSrc = `#version 300 es
+        precision highp float;
+        layout(location = 0) in vec2 aQuad;
+        layout(location = 1) in vec4 aPosScale;   // x, y, sx, sy
+        layout(location = 2) in vec4 aRotUv;      // rot, u0, v0, uvStep
+        uniform vec2 uViewport;
+        uniform vec2 uCamPos;
+        uniform vec2 uCamScale;
+        out vec2 vUv;
+        void main() {
+          vec2 local = (aQuad - vec2(${(SPRITE_OX / SPRITE_W).toFixed(4)}, ${(SPRITE_OY / SPRITE_H).toFixed(4)})) * vec2(${SPRITE_W.toFixed(1)}, ${SPRITE_H.toFixed(1)});
+          local *= aPosScale.zw;
+          float c = cos(aRotUv.x), s = sin(aRotUv.x);
+          vec2 rotLocal = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+          vec2 world = aPosScale.xy + rotLocal;
+          vec2 screen = world * uCamScale + uCamPos;
+          vec2 clip = (screen / uViewport) * 2.0 - 1.0;
+          clip.y = -clip.y;
+          gl_Position = vec4(clip, 0.0, 1.0);
+          vUv = vec2(aRotUv.y, aRotUv.z) + aQuad * aRotUv.w;
+        }`;
+
+        const fsSrc = `#version 300 es
+        precision mediump float;
+        uniform sampler2D uAtlas;
+        in vec2 vUv;
+        out vec4 outColor;
+        void main() {
+          vec4 c = texture(uAtlas, vUv);
+          if (c.a < 0.02) discard;
+          outColor = c;
+        }`;
+
+        function compile(type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return sh;
+        }
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(prog);
+
+        const uViewport = gl.getUniformLocation(prog, 'uViewport');
+        const uCamPos = gl.getUniformLocation(prog, 'uCamPos');
+        const uCamScale = gl.getUniformLocation(prog, 'uCamScale');
+
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 0,1, 1,0, 1,1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        const MAX_INST = 16384;
+        const instData = new Float32Array(MAX_INST * 8);
+        const instBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
+
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribDivisor(1, 1);
+
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+        gl.vertexAttribDivisor(2, 1);
+
+        gl.bindVertexArray(null);
+
+        function getTileUV(team, unitType, isFlash, rpgLoaded) {
+          const key = `${team}|${unitType}|${isFlash ? 1 : 0}|${unitType === 'rpg' ? (rpgLoaded ? 1 : 0) : 0}`;
+          let uv = tileMap.get(key);
+          if (uv) return uv;
+          const idx = nextTile++;
+          if (idx >= ATLAS_COLS * ATLAS_ROWS) return tileMap.values().next().value;
+          const col = idx % ATLAS_COLS;
+          const row = (idx - col) / ATLAS_COLS;
+          const sp = getUnitSprite(team, unitType, isFlash, rpgLoaded, true);
+          atlasCtx.clearRect(col * TILE_PX, row * TILE_PX, TILE_PX, TILE_PX);
+          atlasCtx.drawImage(sp, col * TILE_PX, row * TILE_PX, TILE_PX, TILE_PX);
+          atlasDirty = true;
+          uv = [col / ATLAS_COLS, row / ATLAS_ROWS, 1 / ATLAS_COLS];
+          tileMap.set(key, uv);
+          return uv;
+        }
+
+        function clear() {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+
+        function renderGuys(list, renderCam, ySquash, visMinX, visMaxX, visMinY, visMaxY) {
+          let count = 0;
+          for (let i = 0; i < list.length && count < MAX_INST; i++) {
+            const g = list[i];
+            if (g.x < visMinX || g.x > visMaxX || g.y < visMinY || g.y > visMaxY) continue;
+
+            const leapArc = g.leapActive ? 4 * g.leapT * (1 - g.leapT) : 0;
+            const arc = g.moving ? 4 * g.hopPhase * (1 - g.hopPhase) : 0;
+            const airY = g.leapActive ? (46 * leapArc) : (g.hopHeight * arc);
+            const sway = g.leapActive ? 0 : (arc * 6.5 * g.hopSide);
+            const tilt = g.leapActive
+              ? (0.45 * leapArc * (g.facing >= 0 ? 1 : -1))
+              : (arc * 0.22 * g.hopSide);
+            const lungeArc = g.lungeT > 0 ? Math.sin(g.lungeT * Math.PI) : 0;
+
+            let sx = 1, sy = 1;
+            if (g.moving) {
+              const t = g.hopPhase;
+              if (t < 0.16) { const p = 1 - t / 0.16; sx = 1 + 0.16 * p; sy = 1 - 0.14 * p; }
+              else if (t > 0.84) { const p = (t - 0.84) / 0.16; sx = 1 + 0.15 * p; sy = 1 - 0.13 * p; }
+              else { sx = 0.90; sy = 1.12; }
+            } else {
+              sx = 1 + g.landSquash * 0.18;
+              sy = 1 - g.landSquash * 0.15;
+            }
+
+            const uv = getTileUV(g.team, g.unitType, g.hitFlash > 0, g.attackCooldown < 1.0);
+            const off = count * 8;
+            instData[off]     = g.x + sway + g.lungeDx * lungeArc * 11;
+            instData[off + 1] = g.y - airY + g.lungeDy * lungeArc * 8;
+            instData[off + 2] = sx * g.scale * g.facingBlend;
+            instData[off + 3] = sy * g.scale;
+            instData[off + 4] = tilt + lungeArc * 0.25 * (g.lungeDx >= 0 ? 1 : -1);
+            instData[off + 5] = uv[0];
+            instData[off + 6] = uv[1];
+            instData[off + 7] = uv[2];
+            count++;
+          }
+
+          clear();
+          if (count === 0) return;
+
+          if (atlasDirty) {
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+            atlasDirty = false;
+          }
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(prog);
+          gl.uniform2f(uViewport, W, H);
+          gl.uniform2f(uCamPos, renderCam.x, renderCam.y);
+          gl.uniform2f(uCamScale, renderCam.zoom, renderCam.zoom * ySquash);
+
+          gl.bindVertexArray(vao);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, count * 8));
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+          gl.bindVertexArray(null);
+        }
+
+        return { clear, renderGuys };
+      })();
+
+      // -----------------------------------------------------------------------
+      // Basalt Wall Visual SDF Sampling & Collision Push-Out
+      // -----------------------------------------------------------------------
+      const SDF_CELL = 5;
+      const SDF_CHUNK = 64;
+      const GUY_WALL_RADIUS = 10;
+      const PATH_CLEARANCE = 20;
+
+      function sampleBasaltCell(gx, gy) {
+        const chunks = engine.layers.basalt.effChunks;
+        if (chunks.size === 0) return 112;
+        const cx = Math.floor(gx / SDF_CHUNK);
+        const cy = Math.floor(gy / SDF_CHUNK);
+        const arr = chunks.get(`${cx},${cy}`);
+        if (!arr) return 112;
+        const lx = gx - cx * SDF_CHUNK;
+        const ly = gy - cy * SDF_CHUNK;
+        return arr[ly * SDF_CHUNK + lx];
+      }
+
+      function sampleBasaltRaw(wx, wy) {
+        if (engine.layers.basalt.effChunks.size === 0) return 112;
+        const fx = wx / SDF_CELL;
+        const fy = wy / SDF_CELL;
+        const gx = Math.floor(fx);
+        const gy = Math.floor(fy);
+        const tx = fx - gx;
+        const ty = fy - gy;
+        const v00 = sampleBasaltCell(gx, gy);
+        const v10 = sampleBasaltCell(gx + 1, gy);
+        const v01 = sampleBasaltCell(gx, gy + 1);
+        const v11 = sampleBasaltCell(gx + 1, gy + 1);
+        const a = v00 + (v10 - v00) * tx;
+        const b = v01 + (v11 - v01) * tx;
+        return a + (b - a) * ty;
+      }
+
+      function sampleBasaltSDF(wx, wy) {
+        if (engine.layers.basalt.effChunks.size === 0) return 112;
+        const h = engine.getLayerHeight('basalt');
+        return Math.min(
+          sampleBasaltRaw(wx, wy),
+          sampleBasaltRaw(wx, wy + h * 0.5),
+          sampleBasaltRaw(wx, wy + h)
+        );
+      }
+
+      function isBlocked(wx, wy, pad = GUY_WALL_RADIUS) {
+        return sampleBasaltSDF(wx, wy) < pad;
+      }
+
+      function pushOutOfBasalt(pt, radius = GUY_WALL_RADIUS) {
+        if (engine.layers.basalt.effChunks.size === 0) return false;
+        let moved = false;
+        for (let iter = 0; iter < 6; iter++) {
+          const d = sampleBasaltSDF(pt.x, pt.y);
+          if (d >= radius) break;
+          const eps = 5;
+          const gx = sampleBasaltSDF(pt.x + eps, pt.y) - sampleBasaltSDF(pt.x - eps, pt.y);
+          const gy = sampleBasaltSDF(pt.x, pt.y + eps) - sampleBasaltSDF(pt.x, pt.y - eps);
+          const len = Math.hypot(gx, gy);
+          if (len > 1e-4) {
+            const push = (radius - d) + 0.8;
+            pt.x += (gx / len) * push;
+            pt.y += (gy / len) * push;
+            moved = true;
+          } else {
+            let found = false;
+            for (let r = 20; r <= 360 && !found; r += 20) {
+              for (let a = 0; a < 16; a++) {
+                const ang = (a / 16) * Math.PI * 2;
+                const tx = pt.x + Math.cos(ang) * r;
+                const ty = pt.y + Math.sin(ang) * r;
+                if (sampleBasaltSDF(tx, ty) >= radius) {
+                  pt.x = tx;
+                  pt.y = ty;
+                  found = true;
+                  moved = true;
+                  break;
+                }
+              }
+            }
+            break;
+          }
+        }
+        return moved;
+      }
+
+      function hasLineOfSight(ax, ay, bx, by, pad = PATH_CLEARANCE) {
+        if (engine.layers.basalt.effChunks.size === 0) return true;
+        const dist = Math.hypot(bx - ax, by - ay);
+        if (dist < 1) return true;
+        const steps = Math.min(80, Math.max(2, Math.ceil(dist / 7)));
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          if (sampleBasaltSDF(ax + (bx - ax) * t, ay + (by - ay) * t) < pad) return false;
+        }
+        return true;
+      }
+
+      // -----------------------------------------------------------------------
+      // Multi-Source Team Flow Field (ONE Dijkstra pass per team -> instant battle pathfinding!)
+      // -----------------------------------------------------------------------
+      const flowFields = { blue: null, red: null, zombie: null };
+      let flowTimer = 0;
+
+      function buildTeamFlowField(myTeam) {
+        const targets = [];
+        for (let i = 0; i < guys.length; i++) {
+          if (guys[i].team !== myTeam) targets.push(guys[i]);
+        }
+        if (targets.length === 0) return null;
+        // Fast path: if no Basalt walls exist at all, no grid needed!
+        if (engine.layers.basalt.effChunks.size === 0) return null;
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < guys.length; i++) {
+          const g = guys[i];
+          if (g.x < minX) minX = g.x;
+          if (g.x > maxX) maxX = g.x;
+          if (g.y < minY) minY = g.y;
+          if (g.y > maxY) maxY = g.y;
+        }
+        const bBox = engine.layers.basalt.bbox;
+        if (bBox) {
+          const h = engine.getLayerHeight('basalt');
+          if (bBox.minX < minX) minX = bBox.minX;
+          if (bBox.maxX > maxX) maxX = bBox.maxX;
+          if (bBox.minY - h < minY) minY = bBox.minY - h;
+          if (bBox.maxY > maxY) maxY = bBox.maxY;
+        }
+
+        const margin = 150;
+        minX -= margin; maxX += margin;
+        minY -= margin; maxY += margin;
+
+        const span = Math.max(maxX - minX, maxY - minY, 200);
+        const STEP = Math.max(20, Math.ceil(span / 80));
+
+        minX = Math.floor(minX / STEP) * STEP;
+        minY = Math.floor(minY / STEP) * STEP;
+        const cols = Math.min(88, Math.max(8, Math.ceil((maxX - minX) / STEP) + 2));
+        const rows = Math.min(88, Math.max(8, Math.ceil((maxY - minY) / STEP) + 2));
+        const total = cols * rows;
+
+        const toCol = (x) => Math.max(0, Math.min(cols - 1, Math.round((x - minX) / STEP)));
+        const toRow = (y) => Math.max(0, Math.min(rows - 1, Math.round((y - minY) / STEP)));
+        const toWx = (c) => minX + c * STEP;
+        const toWy = (r) => minY + r * STEP;
+
+        const blocked = new Uint8Array(total);
+        for (let r = 0; r < rows; r++) {
+          const wy = toWy(r);
+          const off = r * cols;
+          for (let c = 0; c < cols; c++) {
+            if (sampleBasaltSDF(toWx(c), wy) < PATH_CLEARANCE) blocked[off + c] = 1;
+          }
+        }
+
+        const distArr = new Float32Array(total);
+        distArr.fill(Infinity);
+        const nextCell = new Int32Array(total);
+        nextCell.fill(-1);
+        const settled = new Uint8Array(total);
+
+        const heapIdx = [];
+        const heapD = [];
+        const heapPush = (idx, d) => {
+          let i = heapIdx.length;
+          heapIdx.push(idx);
+          heapD.push(d);
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (heapD[p] <= d) break;
+            heapIdx[i] = heapIdx[p];
+            heapD[i] = heapD[p];
+            i = p;
+          }
+          heapIdx[i] = idx;
+          heapD[i] = d;
+        };
+        const heapPop = () => {
+          const top = heapIdx[0];
+          const lastIdx = heapIdx.pop();
+          const lastD = heapD.pop();
+          const n = heapIdx.length;
+          if (n > 0) {
+            let i = 0;
+            while (true) {
+              const l = (i << 1) + 1;
+              const r = l + 1;
+              let sm = i;
+              if (l < n && heapD[l] < lastD) sm = l;
+              if (r < n && heapD[r] < (sm === i ? lastD : heapD[l])) sm = r;
+              if (sm === i) break;
+              heapIdx[i] = heapIdx[sm];
+              heapD[i] = heapD[sm];
+              i = sm;
+            }
+            heapIdx[i] = lastIdx;
+            heapD[i] = lastD;
+          }
+          return top;
+        };
+
+        // Seed ALL living enemies simultaneously!
+        for (let i = 0; i < targets.length; i++) {
+          const tc = toCol(targets[i].x);
+          const tr = toRow(targets[i].y);
+          const idx = tr * cols + tc;
+          blocked[idx] = 0;
+          if (distArr[idx] > 0) {
+            distArr[idx] = 0;
+            heapPush(idx, 0);
+          }
+        }
+
+        const dirs = [
+          [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+          [1, 1, 1.41421356], [-1, 1, 1.41421356], [1, -1, 1.41421356], [-1, -1, 1.41421356],
+        ];
+
+        while (heapIdx.length > 0) {
+          const cur = heapPop();
+          if (settled[cur]) continue;
+          settled[cur] = 1;
+          const cc = cur % cols;
+          const cr = (cur - cc) / cols;
+          const cd = distArr[cur];
+
+          for (let d = 0; d < 8; d++) {
+            const nc = cc + dirs[d][0];
+            const nr = cr + dirs[d][1];
+            if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+            const nIdx = nr * cols + nc;
+            if (settled[nIdx] || blocked[nIdx]) continue;
+            if (d >= 4 && (blocked[cr * cols + nc] || blocked[nr * cols + cc])) continue;
+            const nd = cd + dirs[d][2];
+            if (nd < distArr[nIdx]) {
+              distArr[nIdx] = nd;
+              nextCell[nIdx] = cur;
+              heapPush(nIdx, nd);
+            }
+          }
+        }
+
+        function getSteerDir(wx, wy) {
+          let c = toCol(wx), r = toRow(wy);
+          let idx = r * cols + c;
+          if (nextCell[idx] === -1 && distArr[idx] !== 0) {
+            // Pick nearest reachable neighbor cell
+            let bestN = -1, bestD = Infinity;
+            for (let rad = 1; rad <= 3 && bestN === -1; rad++) {
+              for (let dr = -rad; dr <= rad; dr++) {
+                for (let dc = -rad; dc <= rad; dc++) {
+                  const nc = c + dc, nr = r + dr;
+                  if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+                  const ni = nr * cols + nc;
+                  if (distArr[ni] < bestD) { bestD = distArr[ni]; bestN = ni; }
+                }
+              }
+            }
+            if (bestN === -1) return null;
+            idx = bestN;
+          }
+          // Look 2 steps ahead along nextCell for silky smooth steering around corners
+          let targetIdx = nextCell[idx];
+          if (targetIdx === -1) return null;
+          if (nextCell[targetIdx] !== -1) targetIdx = nextCell[targetIdx];
+          const tc = targetIdx % cols;
+          const tr = (targetIdx - tc) / cols;
+          const tx = toWx(tc), ty = toWy(tr);
+          const dx = tx - wx, dy = ty - wy;
+          const len = Math.hypot(dx, dy);
+          return len > 0.001 ? { x: dx / len, y: dy / len } : null;
+        }
+
+        return { getSteerDir };
+      }
+
+      const FLOW_TEAMS = ['blue', 'red', 'zombie'];
+      let flowTeamCursor = 0;
+
+      function rebuildFlowFields() {
+        for (let i = 0; i < 3; i++) {
+          const t = FLOW_TEAMS[i];
+          let hasOwn = false;
+          for (let j = 0; j < guys.length; j++) { if (guys[j].team === t) { hasOwn = true; break; } }
+          flowFields[t] = hasOwn ? buildTeamFlowField(t) : null;
+        }
+      }
+
+      // Staggered 1-team-at-a-time rebuild so Basalt flow fields never cause frame spikes!
+      function rebuildNextFlowField() {
+        if (engine.layers.basalt.effChunks.size === 0) return;
+        for (let tries = 0; tries < 3; tries++) {
+          const t = FLOW_TEAMS[flowTeamCursor];
+          flowTeamCursor = (flowTeamCursor + 1) % 3;
+          let hasOwn = false;
+          for (let j = 0; j < guys.length; j++) { if (guys[j].team === t) { hasOwn = true; break; } }
+          if (hasOwn) {
+            flowFields[t] = buildTeamFlowField(t);
+            return;
+          } else {
+            flowFields[t] = null;
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Guy Spawning, Deletion, & Battle Controls
+      // -----------------------------------------------------------------------
+      function updateScores() {
+        let b = 0, r = 0, z = 0;
+        for (let i = 0; i < guys.length; i++) {
+          if (guys[i].team === 'blue') b++;
+          else if (guys[i].team === 'red') r++;
+          else z++;
+        }
+        scoreBlueEl.textContent = b;
+        scoreRedEl.textContent = r;
+        scoreZombieEl.textContent = `• ${z}`;
+        scoreZombieEl.classList.toggle('show', z > 0);
+
+        if (battleActive) {
+          const teamsAlive = (b > 0 ? 1 : 0) + (r > 0 ? 1 : 0) + (z > 0 ? 1 : 0);
+          if (teamsAlive <= 1) {
+            if (b > 0) showBanner('BLUE WINS!', 'blue');
+            else if (r > 0) showBanner('RED WINS!', 'red');
+            else if (z > 0) showBanner('ZOMBIES WIN!', 'zombie');
+            setBattleActive(false);
+          }
+        }
+      }
+
+      let bannerTimer = null;
+      function showBanner(text, cls) {
+        bannerEl.textContent = text;
+        bannerEl.className = `banner ${cls} show`;
+        if (bannerTimer) clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 2600);
+      }
+
+      function setBattleActive(active) {
+        battleActive = active;
+        btnFight.classList.toggle('running', active);
+        fightLabel.textContent = active ? '⏸ Pause' : '▶ Fight';
+        if (active) {
+          bannerEl.classList.remove('show');
+          if (!savedFormation) {
+            savedFormation = guys.map((g) => ({ x: g.x, y: g.y, team: g.team, unitType: g.unitType }));
+          }
+          rebuildFlowFields();
+          flowTimer = 0;
+        } else {
+          for (let i = 0; i < guys.length; i++) {
+            guys[i].moving = false;
+            guys[i].hopPhase = 0;
+          }
+        }
+      }
+
+      btnFight.addEventListener('click', () => {
+        if (!battleActive) {
+          // Only start if both teams have guys (or just toggle)
+          setBattleActive(true);
+        } else {
+          setBattleActive(false);
+        }
+      });
+
+      btnReset.addEventListener('click', () => {
+        setBattleActive(false);
+        bannerEl.classList.remove('show');
+        debris.length = 0;
+        arrows.length = 0;
+        bullets.length = 0;
+        rockets.length = 0;
+        jerichos.length = 0;
+        paintDrops.length = 0;
+        swirlSmokes.length = 0;
+        slashes.length = 0;
+        shockwaves.length = 0;
+        clearFloorLayer();
+        screenShake = 0;
+        if (savedFormation && savedFormation.length > 0) {
+          guys.length = 0;
+          for (let i = 0; i < savedFormation.length; i++) {
+            const s = savedFormation[i];
+            createGuy(s.x, s.y, s.team, s.unitType || 'melee');
+          }
+          savedFormation = null;
+          updateScores();
+        }
+      });
+
+      btnClear.addEventListener('click', () => {
+        setBattleActive(false);
+        bannerEl.classList.remove('show');
+        for (let i = 0; i < guys.length; i++) {
+          spawnPuffs(guys[i].x, guys[i].y - 12, 3, guys[i].team);
+        }
+        guys.length = 0;
+        debris.length = 0;
+        arrows.length = 0;
+        bullets.length = 0;
+        rockets.length = 0;
+        jerichos.length = 0;
+        paintDrops.length = 0;
+        swirlSmokes.length = 0;
+        slashes.length = 0;
+        shockwaves.length = 0;
+        clearFloorLayer();
+        screenShake = 0;
+        savedFormation = null;
+        engine.clearAll(false);
+        updateScores();
+      });
+
+      function hasGuyNear(wx, wy, minDist = 24) {
+        for (let i = 0; i < guys.length; i++) {
+          if (Math.hypot(guys[i].x - wx, guys[i].y - wy) < minDist) return true;
+        }
+        return false;
+      }
+
+      function createGuy(wx, wy, forceTeam = null, unitType = 'melee') {
+        const isZombie = unitType === 'zombie';
+        const team = isZombie ? 'zombie' : (forceTeam || (wx < 0 ? 'blue' : 'red'));
+        const isArcher = unitType === 'archer';
+        const isShield = unitType === 'shield';
+        const isGun = unitType === 'gun';
+        const isGiant = unitType === 'giant';
+        const isRpg = unitType === 'rpg';
+        const isHobbit = unitType === 'hobbit';
+        const isSniper = unitType === 'sniper';
+        const isBomber = unitType === 'bomber';
+        const isSavage = unitType === 'savage';
+        const isArsenal = unitType === 'arsenal';
+        const isBulk = unitType === 'bulk';
+        const isFlame = unitType === 'flame';
+        const g = {
+          id: nextId++,
+          team,
+          unitType,
+          x: wx,
+          y: wy,
+          vx: 0,
+          vy: 0,
+          moveVx: 0,
+          moveVy: 0,
+          scale: isGiant ? 1.54 : isBulk ? 0.42 : isArsenal ? 0.36 : isShield ? 0.335 : isHobbit ? 0.277 : isZombie ? 0.285 : 0.308,
+          speed: isZombie ? (292 + Math.random() * 32) : isBomber ? (282 + Math.random() * 26) : isSavage ? (248 + Math.random() * 24) : isArsenal ? (82 + Math.random() * 12) : isBulk ? (152 + Math.random() * 16) : isFlame ? (158 + Math.random() * 16) : isGiant ? (132 + Math.random() * 10) : isShield ? (145 + Math.random() * 14) : (isRpg || isSniper) ? (150 + Math.random() * 15) : isHobbit ? (222 + Math.random() * 24) : (isArcher || isGun) ? (168 + Math.random() * 18) : (195 + Math.random() * 22),
+          facing: team === 'blue' ? 1 : -1,
+          facingBlend: team === 'blue' ? 1 : -1,
+
+          // Combat stats
+          hp: isGiant ? 1400 : isArsenal ? 420 : isBulk ? 340 : isShield ? 260 : isFlame ? 90 : isRpg ? 90 : isSavage ? 82 : isSniper ? 75 : isBomber ? 55 : isZombie ? 50 : isHobbit ? 42 : (isArcher || isGun) ? 80 : 100,
+          maxHp: isGiant ? 1400 : isArsenal ? 420 : isBulk ? 340 : isShield ? 260 : isFlame ? 90 : isRpg ? 90 : isSavage ? 82 : isSniper ? 75 : isBomber ? 55 : isZombie ? 50 : isHobbit ? 42 : (isArcher || isGun) ? 80 : 100,
+          crackVariant: Math.floor(Math.random() * 4),
+          attackCooldown: (isRpg || isSniper) ? (0.6 + Math.random() * 0.5) : (Math.random() * 0.25),
+          lungeT: 0,
+          lungeDx: 0,
+          lungeDy: 0,
+          leapActive: false,
+          leapT: 0,
+          leapDur: 0.32,
+          leapVx: 0,
+          leapVy: 0,
+          leapCooldown: Math.random() * 0.3,
+          retreatTimer: 0,
+          retreatCheckTimer: 0.35 + Math.random() * 0.45,
+          retreatDx: 0,
+          retreatDy: 0,
+          slowTimer: 0,
+          flameBurstTimer: 0,
+          jerichoTimer: 1.0 + Math.random() * 1.4,
+          muzzleFlash: 0,
+          hitFlash: 0,
+          targetEnemy: null,
+          retargetTimer: Math.random() * 0.16,
+          stuckInMe: [],
+
+          // Hops
+          moving: false,
+          hopPhase: Math.random(),
+          hopFreq: isZombie ? 8.6 : isBomber ? 8.2 : isSavage ? 7.2 : isArsenal ? 3.0 : isBulk ? 4.2 : isGiant ? 2.1 : isShield ? 4.8 : isHobbit ? 7.2 : 6.0,
+          hopSide: Math.random() < 0.5 ? 1 : -1,
+          hopHeight: isGiant ? 34 : isBulk ? 11 : isArsenal ? 8 : isShield ? 12 : isHobbit ? 13 : isZombie ? 14 : 15,
+          landSquash: 1.0,
+
+          time: Math.random() * 10,
+          blinkTimer: 1.8 + Math.random() * 3.2,
+          blinkPhase: 0,
+        };
+        guys.push(g);
+        spawnPuffs(wx, wy, isGiant ? 10 : 4, team);
+        updateScores();
+        return g;
+      }
+
+      // When ANY Zombie-team unit kills someone, they become a Green Zombie variant of THEIR OWN unit type!
+      // Zombie variant stats: 50% HP, 70% faster movement, 20% faster attacks!
+      function infectIntoZombie(victim) {
+        if (victim.team === 'zombie') return;
+        victim.team = 'zombie';
+        victim.maxHp = Math.max(15, Math.round(victim.maxHp * 0.5));
+        victim.hp = victim.maxHp;
+        victim.speed = victim.speed * 1.70;
+        victim.hopFreq = victim.hopFreq * 1.35;
+        victim.leapActive = false;
+        victim.attackCooldown = 0.22;
+        victim.hitFlash = 1.0;
+        victim.landSquash = 1.0;
+        victim.stuckInMe = [];
+        spawnPuffs(victim.x, victim.y - 12, victim.unitType === 'giant' ? 14 : 8, 'zombie');
+        updateScores();
+      }
+
+      function trySpawnAt(wx, wy) {
+        const isGiant = activeTool === 'giant';
+        const isHobbit = activeTool === 'hobbit';
+        const isZombie = activeTool === 'zombie';
+        const unitType = activeTool === 'archer' ? 'archer'
+          : activeTool === 'shield' ? 'shield'
+          : activeTool === 'gun' ? 'gun'
+          : activeTool === 'giant' ? 'giant'
+          : activeTool === 'rpg' ? 'rpg'
+          : activeTool === 'hobbit' ? 'hobbit'
+          : activeTool === 'zombie' ? 'zombie'
+          : activeTool === 'sniper' ? 'sniper'
+          : activeTool === 'bomber' ? 'bomber'
+          : activeTool === 'savage' ? 'savage'
+          : activeTool === 'arsenal' ? 'arsenal'
+          : activeTool === 'bulk' ? 'bulk'
+          : activeTool === 'flame' ? 'flame' : 'melee';
+        const spacing = isGiant ? 78 : (activeTool === 'arsenal' || activeTool === 'bulk') ? 32 : (isHobbit || isZombie) ? 21 : 25;
+        const wallPad = isGiant ? 32 : GUY_WALL_RADIUS;
+
+        // Small brush -> single precise spawn right at cursor
+        if (spawnBrushSize <= 24) {
+          if (isBlocked(wx, wy, wallPad)) return false;
+          if (hasGuyNear(wx, wy, spacing)) return false;
+          if (!battleActive) savedFormation = null;
+          createGuy(wx, wy, null, unitType);
+          return true;
+        }
+
+        // Larger brush -> pack non-overlapping guys cleanly across the whole brush circle!
+        let spawnedAny = false;
+        const r = spawnBrushSize;
+        const r2 = r * r;
+        const step = spacing;
+        const gx0 = Math.floor((wx - r) / step) * step;
+        const gx1 = Math.ceil((wx + r) / step) * step;
+        const gy0 = Math.floor((wy - r) / step) * step;
+        const gy1 = Math.ceil((wy + r) / step) * step;
+
+        for (let py = gy0; py <= gy1; py += step) {
+          for (let px = gx0; px <= gx1; px += step) {
+            const jx = px + (Math.random() - 0.5) * step * 0.45;
+            const jy = py + (Math.random() - 0.5) * step * 0.45;
+            const dx = jx - wx, dy = jy - wy;
+            if (dx * dx + dy * dy > r2) continue;
+            if (isBlocked(jx, jy, wallPad)) continue;
+            if (hasGuyNear(jx, jy, spacing * 0.92)) continue;
+            if (!battleActive) savedFormation = null;
+            createGuy(jx, jy, null, unitType);
+            spawnedAny = true;
+          }
+        }
+        return spawnedAny;
+      }
+
+      function deleteGuyAt(wx, wy) {
+        if (guys.length === 0) return false;
+        // Large brush deletes everyone inside the brush circle at once!
+        if (spawnBrushSize > 24) {
+          let removedAny = false;
+          for (let i = guys.length - 1; i >= 0; i--) {
+            const g = guys[i];
+            const isG = g.unitType === 'giant';
+            const cy = g.y - (isG ? 85 : 20);
+            if (Math.hypot(g.x - wx, cy - wy) <= spawnBrushSize + (isG ? 40 : 12)) {
+              const removed = guys.splice(i, 1)[0];
+              spawnPuffs(removed.x, removed.y - 14, isG ? 10 : 4, removed.team);
+              removedAny = true;
+            }
+          }
+          if (removedAny) {
+            if (!battleActive) savedFormation = null;
+            updateScores();
+          }
+          return removedAny;
+        }
+
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < guys.length; i++) {
+          const g = guys[i];
+          const isG = g.unitType === 'giant';
+          const hitR = (isG ? 95 : 40) / Math.max(0.5, camera.zoom);
+          const cy = g.y - (isG ? 105 : 22);
+          const d = Math.hypot(g.x - wx, cy - wy);
+          if (d < hitR && d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        if (bestIdx !== -1) {
+          const removed = guys.splice(bestIdx, 1)[0];
+          spawnPuffs(removed.x, removed.y - 14, removed.unitType === 'giant' ? 12 : 6, removed.team);
+          if (!battleActive) savedFormation = null;
+          updateScores();
+          return true;
+        }
+        return false;
+      }
+
+      function spawnPuffs(wx, wy, count = 4, team = null) {
+        if (puffs.length > 220) return;
+        const col = team ? TEAM_COLORS[team].puff : 'rgba(25, 25, 32, ';
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 18 + Math.random() * 44;
+          puffs.push({
+            x: wx + (Math.random() - 0.5) * 10,
+            y: wy + (Math.random() - 0.5) * 6,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.55 - 8,
+            r: 2.6 + Math.random() * 3.2,
+            col,
+            t: 0,
+            dur: 0.25 + Math.random() * 0.18,
+          });
+        }
+      }
+
+      // Launch a high-arcing super-simple team-colored line that PREDICTS where the enemy will be (with sloppy scatter)!
+      function fireArrow(shooter, target) {
+        const sx = shooter.x + shooter.facing * 12;
+        const sy = shooter.y;
+        const sz = 36; // Launches from their upward-pointed bow!
+
+        // Mild lead prediction (38% — archers don't predict too accurately!)
+        let dist = Math.hypot(target.x - sx, target.y - sy);
+        let flightTime = Math.max(0.58, Math.min(1.68, 0.48 + dist / 420));
+        const predX = target.x + (target.moveVx || 0) * flightTime * 0.38;
+        const predY = target.y + (target.moveVy || 0) * flightTime * 0.38;
+
+        // Intentionally sloppy archer aim (+/- 62px scatter around predicted spot!)
+        const scatterAng = Math.random() * Math.PI * 2;
+        const scatterR = Math.pow(Math.random(), 0.7) * 64;
+        const landX = predX + Math.cos(scatterAng) * scatterR;
+        const landY = predY + Math.sin(scatterAng) * scatterR * 0.72;
+
+        const dx = landX - sx;
+        const dy = landY - sy;
+        dist = Math.hypot(dx, dy);
+
+        // Higher dramatic volley arc!
+        flightTime = Math.max(0.58, Math.min(1.68, 0.48 + dist / 420));
+        const grav = 1150;
+        const vx = dx / flightTime;
+        const vy = dy / flightTime;
+        // Solve z(t) = sz + vz*t - 0.5*g*t^2 = 0 at t = flightTime
+        const vz = (0.5 * grav * flightTime * flightTime - sz) / flightTime;
+
+        const tc = TEAM_COLORS[shooter.team];
+        arrows.push({
+          team: shooter.team,
+          col: `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`,
+          x: sx,
+          y: sy,
+          z: sz,
+          vx,
+          vy,
+          vz,
+          grav,
+        });
+        SFX.bow();
+      }
+
+      // Kick up warm tan dust puffs where a bullet impacts!
+      function spawnDustKick(wx, wy, count = 6) {
+        for (let i = 0; i < count; i++) {
+          const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.4;
+          const spd = 24 + Math.random() * 68;
+          puffs.push({
+            x: wx + (Math.random() - 0.5) * 6,
+            y: wy + (Math.random() - 0.5) * 4,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.6 - 14,
+            r: 2.8 + Math.random() * 3.8,
+            col: 'rgba(156, 134, 102, ',
+            t: 0,
+            dur: 0.28 + Math.random() * 0.22,
+          });
+        }
+      }
+
+      // Fire a super-fast yellow bullet from the black handheld pistol!
+      function fireBullet(shooter, target) {
+        const sx = shooter.x + shooter.facing * 22;
+        const sy = shooter.y - 26;
+        // Slight realistic handgun spread (+/- 18px)
+        const spread = (Math.random() - 0.5) * 0.10;
+        const baseAng = Math.atan2((target.y - 22) - sy, target.x - sx) + spread;
+        const spd = 1280;
+        const dist = Math.hypot(target.x - sx, target.y - sy);
+        // Bullet travels slightly past target before hitting ground if it misses!
+        const maxLife = Math.min(0.85, (dist + 75) / spd);
+
+        bullets.push({
+          team: shooter.team,
+          isSniper: false,
+          remDmg: 36 + Math.random() * 10,
+          hitIds: null,
+          x: sx,
+          y: sy,
+          vx: Math.cos(baseAng) * spd,
+          vy: Math.sin(baseAng) * spd,
+          life: maxLife,
+        });
+        shooter.muzzleFlash = 1.0;
+        // Tiny wisp of gunsmoke from the barrel tip
+        puffs.push({
+          x: sx + shooter.facing * 4,
+          y: sy,
+          vx: shooter.facing * (18 + Math.random() * 20),
+          vy: -14 - Math.random() * 14,
+          r: 2.6 + Math.random() * 2.0,
+          col: 'rgba(220, 220, 225, ',
+          t: 0,
+          dur: 0.28,
+        });
+        SFX.gun();
+      }
+
+      // Fire a blazing-fast 400-damage (4x normal HP!) OVERFLOW-PIERCING sniper shot!
+      function fireSniperBullet(shooter, target) {
+        const sx = shooter.x + shooter.facing * 36;
+        const sy = shooter.y - 31;
+        const ang = Math.atan2((target.y - 22) - sy, target.x - sx) + (Math.random() - 0.5) * 0.015;
+        const spd = 2150;
+        bullets.push({
+          team: shooter.team,
+          isSniper: true,
+          remDmg: 400, // Half of 800 -> 400 damage, keeps piercing with leftover overflow damage!
+          hitIds: new Set(),
+          x: sx,
+          y: sy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 2.5,
+        });
+        shooter.muzzleFlash = 1.2;
+        puffs.push({
+          x: sx + shooter.facing * 6,
+          y: sy,
+          vx: shooter.facing * 35,
+          vy: -16,
+          r: 4.2,
+          col: 'rgba(225, 225, 232, ',
+          t: 0,
+          dur: 0.34,
+        });
+        SFX.sniper();
+      }
+
+      // Fire a blazing rapid-fire rotary minigun round from Arsenal!
+      function fireMinigunBullet(shooter, target) {
+        const sx = shooter.x + shooter.facing * 32;
+        const sy = shooter.y - 25 + (Math.random() - 0.5) * 6;
+        const spread = (Math.random() - 0.5) * 0.24;
+        const baseAng = Math.atan2((target.y - 22) - sy, target.x - sx) + spread;
+        const spd = 1420;
+        const dist = Math.hypot(target.x - sx, target.y - sy);
+        const maxLife = Math.min(0.55, (dist + 90) / spd);
+
+        bullets.push({
+          team: shooter.team,
+          isSniper: false,
+          remDmg: 11 + Math.random() * 5,
+          hitIds: null,
+          x: sx,
+          y: sy,
+          vx: Math.cos(baseAng) * spd,
+          vy: Math.sin(baseAng) * spd,
+          life: maxLife,
+        });
+        shooter.muzzleFlash = 1.05;
+        if (Math.random() < 0.35) {
+          puffs.push({
+            x: sx + shooter.facing * 6,
+            y: sy,
+            vx: shooter.facing * (25 + Math.random() * 25),
+            vy: -12 - Math.random() * 14,
+            r: 2.8 + Math.random() * 2.2,
+            col: 'rgba(215, 215, 222, ',
+            t: 0,
+            dur: 0.24,
+          });
+        }
+        SFX.minigun();
+      }
+
+      // Savage close-up knife slash arc!
+      function spawnSlashArc(wx, wy, ang, team) {
+        slashes.push({
+          x: wx,
+          y: wy,
+          ang,
+          flip: Math.random() < 0.5 ? 1 : -1,
+          t: 0,
+          dur: 0.16,
+          col: team === 'zombie' ? '#86efac' : '#f8fafc',
+        });
+      }
+
+      // Flamethrower: sprays swirling Helldiver-style zero-G fire particles (red->orange->yellow->grey curved tails!)
+      function fireFlameStream(shooter, target) {
+        const sx = shooter.x + shooter.facing * 28;
+        const sy = shooter.y - 26;
+        const baseAng = Math.atan2((target.y - 22) - sy, target.x - sx);
+        for (let k = 0; k < 2; k++) {
+          const ang = baseAng + (Math.random() - 0.5) * 0.34;
+          const spd = 360 + Math.random() * 140;
+          const turnDir = Math.random() < 0.5 ? 1 : -1;
+          swirlSmokes.push({
+            x: sx,
+            y: sy,
+            ang,
+            spd,
+            turnRate: turnDir * (0.35 + Math.random() * 0.60),
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 7 + Math.random() * 5,
+            wobbleAmp: 0.4 + Math.random() * 0.6,
+            r: 5.2 + Math.random() * 4.2,
+            t: 0,
+            dur: 0.58 + Math.random() * 0.28,
+            trail: [{ x: sx, y: sy }],
+            maxTrail: 10,
+            sampleAcc: 0,
+            team: shooter.team,
+            dmg: 4.5 + Math.random() * 2.0,
+            hitIds: new Set(),
+          });
+        }
+        SFX.flame();
+      }
+
+      // Arsenal Death Smoke Explosion: BIGGER zero-gravity swirling red->orange->yellow->grey curved-tail ribbons (no puddle!)
+      function explodeArsenalSmoke(wx, wy, team, deadSet) {
+        const AOE_R = 148;
+        shockwaves.push({
+          x: wx,
+          y: wy,
+          maxR: AOE_R * 1.08,
+          t: 0,
+          dur: 0.44,
+          col: 'rgba(249, 115, 22, ',
+        });
+        screenShake = Math.min(14, screenShake + 8.5);
+        SFX.paintBoom();
+
+        const count = 42;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+          const spd = 85 + Math.random() * 245;
+          const sy = wy - 18 + (Math.random() - 0.5) * 14;
+          const sx = wx + (Math.random() - 0.5) * 14;
+          const turnDir = Math.random() < 0.5 ? 1 : -1;
+          swirlSmokes.push({
+            x: sx,
+            y: sy,
+            ang,
+            spd,
+            turnRate: turnDir * (3.2 + Math.random() * 4.8),
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 7 + Math.random() * 7,
+            wobbleAmp: 2.2 + Math.random() * 3.0,
+            r: 6.2 + Math.random() * 7.2, // Bigger than normal paint explosion!
+            t: 0,
+            dur: 0.85 + Math.random() * 0.55,
+            trail: [{ x: sx, y: sy }],
+            sampleAcc: 0,
+          });
+        }
+
+        // Chain-detonate any flying rockets caught in the Arsenal blast!
+        for (let ri = rockets.length - 1; ri >= 0; ri--) {
+          const or = rockets[ri];
+          if (or.detonated) continue;
+          if (Math.hypot(or.x - wx, (or.y + 18) - wy) <= AOE_R + 16) {
+            or.detonated = true;
+            explodeRocket(or.x, or.y + 18, or.team, deadSet, 96, 88, 1);
+          }
+        }
+
+        // Big fiery AOE blast damage + knockback to enemies
+        forEachGuyInRadius(wx, wy, AOE_R + 50, (target) => {
+          if (target.team === team || target.hp <= 0 || deadSet.has(target)) return;
+          const dx = target.x - wx;
+          const dy = target.y - wy;
+          const dist = Math.hypot(dx, dy);
+          const hitR = AOE_R + (target.unitType === 'giant' ? 40 : 0);
+          if (dist <= hitR) {
+            const falloff = Math.max(0.38, 1 - dist / hitR);
+            const inv = dist > 0.001 ? 1 / dist : 1;
+            const ux = dx * inv, uy = dy * inv;
+            const kbMult = target.unitType === 'giant' ? 0.22 : 1.0;
+            target.hp -= (80 + Math.random() * 24) * falloff;
+            target.hitFlash = 1.0;
+            target.vx += ux * 540 * falloff * kbMult;
+            target.vy += uy * 400 * falloff * kbMult;
+            if (target.hp <= 0) {
+              if (team === 'zombie' && target.unitType !== 'bomber' && target.unitType !== 'arsenal') {
+                infectIntoZombie(target);
+              } else {
+                deadSet.add(target);
+                spawnPuffs(target.x, target.y - 14, target.unitType === 'giant' ? 14 : 7, target.team);
+                spawnShatterPuddle(target.x, target.y, target.team, ux * 240, uy * 180, target.unitType === 'giant');
+              }
+            }
+          }
+        });
+      }
+
+      // Giant-sized billowing dust clouds when a 5x Giant stomps!
+      function spawnGiantDust(wx, wy, count = 20) {
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+          const spd = 65 + Math.random() * 145;
+          puffs.push({
+            x: wx + Math.cos(ang) * (18 + Math.random() * 24),
+            y: wy + Math.sin(ang) * (10 + Math.random() * 14),
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.55 - (18 + Math.random() * 28),
+            r: 11 + Math.random() * 13, // Giant-sized dust clouds!
+            col: 'rgba(156, 134, 102, ',
+            t: 0,
+            dur: 0.45 + Math.random() * 0.32,
+          });
+        }
+      }
+
+      // Giant Stomp Shockwave AOE!
+      function triggerGiantStomp(giant, deadSet) {
+        const AOE_RADIUS = 130;
+        const tc = TEAM_COLORS[giant.team];
+        shockwaves.push({
+          x: giant.x,
+          y: giant.y,
+          maxR: AOE_RADIUS,
+          t: 0,
+          dur: 0.42,
+          col: `rgba(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]}, `,
+        });
+        screenShake = Math.min(12, screenShake + 6.5);
+        spawnGiantDust(giant.x, giant.y, 20);
+        SFX.stomp();
+
+        for (let j = 0; j < guys.length; j++) {
+          const target = guys[j];
+          if (target.team === giant.team || deadSet.has(target)) continue;
+          const dx = target.x - giant.x;
+          const dy = target.y - giant.y;
+          const dist = Math.hypot(dx, dy);
+          const hitR = AOE_RADIUS + (target.unitType === 'giant' ? 40 : 0);
+          if (dist <= hitR) {
+            const falloff = Math.max(0.45, 1 - dist / hitR);
+            const inv = dist > 0.001 ? 1 / dist : 1;
+            const ux = dx * inv, uy = dy * inv;
+            const kbMult = target.unitType === 'giant' ? 0.22 : 1.0;
+            target.hp -= (44 + Math.random() * 14) * falloff;
+            target.hitFlash = 1.0;
+            target.vx += ux * 540 * falloff * kbMult;
+            target.vy += uy * 400 * falloff * kbMult;
+            if (target.hp <= 0) {
+              if (giant.team === 'zombie') {
+                infectIntoZombie(target);
+              } else {
+                deadSet.add(target);
+                spawnPuffs(target.x, target.y - 14, target.unitType === 'giant' ? 14 : 7, target.team);
+                spawnShatterPuddle(target.x, target.y, target.team, ux * 240, uy * 180, target.unitType === 'giant');
+              }
+            }
+          }
+        }
+      }
+
+      // Paint splat helper: stamps an organic liquid paint splatter directly onto the static floor canvas (0ms/frame)!
+      function addPaintSplat(x, y, baseR, col) {
+        if (isBlocked(x, y, 2)) return;
+        const blobs = [{ dx: 0, dy: 0, rx: baseR, ry: baseR * 0.66 }];
+        const extra = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < extra; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = baseR * (0.65 + Math.random() * 0.95);
+          const br = baseR * (0.22 + Math.random() * 0.36);
+          blobs.push({
+            dx: Math.cos(ang) * dist,
+            dy: Math.sin(ang) * dist * 0.68,
+            rx: br,
+            ry: br * 0.68,
+          });
+        }
+        stampPaintSplatToFloor(x, y, blobs, col);
+      }
+
+      function fireRocket(shooter, target) {
+        const sx = shooter.x + shooter.facing * 24;
+        const sy = shooter.y - 34;
+        const spread = (Math.random() - 0.5) * 0.08;
+        const ang = Math.atan2((target.y - 22) - sy, target.x - sx) + spread;
+        const spd = 520;
+        rockets.push({
+          team: shooter.team,
+          x: sx,
+          y: sy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1.88, // Auto-explodes at max range (~975px) if it hasn't hit an enemy or Basalt wall!
+          smokeT: 0,
+        });
+        // Backblast smoke puff behind the RPG launcher!
+        puffs.push({
+          x: shooter.x - shooter.facing * 20,
+          y: shooter.y - 32,
+          vx: -shooter.facing * 65,
+          vy: -12,
+          r: 5.5,
+          col: 'rgba(180, 180, 188, ',
+          t: 0,
+          dur: 0.36,
+        });
+        SFX.rpgLaunch();
+      }
+
+      // Launch 1 BIG Stage-0 Jericho carrier missile from Arsenal's backpack!
+      // Stage 0 (1 big) -> splits into 2 (Stage 1) -> as soon as they target, splits into 4 (Stage 2) -> 0.5s later splits into 8 (Stage 3)!
+      function fireJerichoSalvo(shooter) {
+        const bx = shooter.x - shooter.facing * 14;
+        const by = shooter.y - 42;
+        const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.65;
+        const turnDir = Math.random() < 0.5 ? 1 : -1;
+        jerichos.push({
+          team: shooter.team,
+          x: bx,
+          y: by,
+          z: 30,
+          ang,
+          spd: 310,
+          stage: 0,
+          sizeScale: 1.85,
+          loopTime: 0.52,
+          loopTurn: turnDir * (6.2 + Math.random() * 2.5),
+          splitTimer: -1,
+          spinTime: 0,
+          spinCd: 0.45 + Math.random() * 0.45,
+          spinRate: 0,
+          target: null,
+          life: 5.0,
+          trail: [{ x: bx, y: by - 30 }],
+          sampleAcc: 0,
+        });
+        puffs.push({
+          x: bx,
+          y: by,
+          vx: -shooter.facing * 20,
+          vy: -32,
+          r: 7.0,
+          col: 'rgba(185, 190, 198, ',
+          t: 0,
+          dur: 0.4,
+        });
+        SFX.jerichoWhizz();
+      }
+
+      function pickFarEnemy(wx, wy, myTeam, deadSet) {
+        let best = null;
+        let bestDist = -1;
+        for (let tIdx = 0; tIdx < 3; tIdx++) {
+          const tName = FLOW_TEAMS[tIdx];
+          if (tName === myTeam) continue;
+          const list = teamLists[tName];
+          const len = list.length;
+          if (len === 0) continue;
+          const samples = Math.min(len, 14);
+          for (let s = 0; s < samples; s++) {
+            const o = len <= 14 ? list[s] : list[(Math.random() * len) | 0];
+            if (o.hp <= 0 || deadSet.has(o)) continue;
+            const d = Math.hypot(o.x - wx, o.y - wy);
+            if (d > bestDist) { bestDist = d; best = o; }
+          }
+        }
+        return best;
+      }
+
+      // Little Jericho micro-missile explosion on impact!
+      function explodeJericho(wx, wy, team, deadSet) {
+        const AOE_R = 52;
+        shockwaves.push({
+          x: wx,
+          y: wy,
+          maxR: AOE_R,
+          t: 0,
+          dur: 0.24,
+          col: 'rgba(249, 115, 22, ',
+        });
+        screenShake = Math.min(12, screenShake + 2.2);
+        SFX.paintBoom();
+        for (let k = 0; k < 10; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 45 + Math.random() * 115;
+          const td = Math.random() < 0.5 ? 1 : -1;
+          swirlSmokes.push({
+            x: wx,
+            y: wy - 10,
+            ang,
+            spd,
+            turnRate: td * (2.2 + Math.random() * 3.5),
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 8 + Math.random() * 6,
+            wobbleAmp: 1.5,
+            r: 3.4 + Math.random() * 3.2,
+            t: 0,
+            dur: 0.42 + Math.random() * 0.25,
+            trail: [{ x: wx, y: wy - 10 }],
+            maxTrail: 5,
+            sampleAcc: 0,
+          });
+        }
+        forEachGuyInRadius(wx, wy, AOE_R + 40, (target) => {
+          if (target.team === team || target.hp <= 0 || deadSet.has(target)) return;
+          const dx = target.x - wx;
+          const dy = target.y - wy;
+          const dist = Math.hypot(dx, dy);
+          const hitR = AOE_R + (target.unitType === 'giant' ? 35 : 0);
+          if (dist <= hitR) {
+            const falloff = Math.max(0.45, 1 - dist / hitR);
+            const inv = dist > 0.001 ? 1 / dist : 1;
+            const ux = dx * inv, uy = dy * inv;
+            const kbMult = target.unitType === 'giant' ? 0.15 : 1.0;
+            target.hp -= (34 + Math.random() * 14) * falloff;
+            target.hitFlash = 1.0;
+            target.vx += ux * 260 * falloff * kbMult;
+            target.vy += uy * 195 * falloff * kbMult;
+            if (target.hp <= 0) {
+              if (team === 'zombie' && target.unitType !== 'bomber' && target.unitType !== 'arsenal') {
+                infectIntoZombie(target);
+              } else {
+                deadSet.add(target);
+                spawnPuffs(target.x, target.y - 14, target.unitType === 'giant' ? 14 : 6, target.team);
+                spawnShatterPuddle(target.x, target.y, target.team, ux * 150, uy * 110, target.unitType === 'giant');
+              }
+            }
+          }
+        });
+      }
+
+      // Team-colored Paint Explosion: bursts liquid paint droplets that arc and paint the ground!
+      // Also sets off nearby rockets in flight (chain reactions!)
+      function explodeRocket(wx, wy, team, deadSet, customRadius = 96, customDmg = 88, depth = 0) {
+        const AOE_R = customRadius;
+        const tc = TEAM_COLORS[team];
+        const colMain = `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+        const colLight = `rgba(${Math.min(255, tc.hi[0] + 55)}, ${Math.min(255, tc.hi[1] + 55)}, ${Math.min(255, tc.hi[2] + 55)}, 0.85)`;
+
+        shockwaves.push({
+          x: wx,
+          y: wy,
+          maxR: AOE_R * 0.9,
+          t: 0,
+          dur: 0.30,
+          col: `rgba(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]}, `,
+        });
+        addPaintSplat(wx, wy, 16 + Math.random() * 9, colMain);
+        screenShake = Math.min(12, screenShake + 4.8);
+        SFX.paintBoom();
+
+        const dropCount = customRadius > 140 ? 34 : customRadius > 105 ? 28 : 20;
+        for (let i = 0; i < dropCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 45 + Math.random() * (customRadius > 140 ? 310 : customRadius > 105 ? 250 : 210);
+          paintDrops.push({
+            x: wx + (Math.random() - 0.5) * 10,
+            y: wy + (Math.random() - 0.5) * 6,
+            z: 8 + Math.random() * 14,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.72,
+            vz: 140 + Math.random() * 210,
+            r: 3.0 + Math.random() * 4.2,
+            col: colMain,
+            sheen: colLight,
+          });
+        }
+
+        // Chain-detonate any other flying rockets caught in this blast!
+        if (depth < 4) {
+          for (let ri = rockets.length - 1; ri >= 0; ri--) {
+            const or = rockets[ri];
+            if (or.detonated) continue;
+            if (Math.hypot(or.x - wx, (or.y + 18) - wy) <= AOE_R + 14) {
+              or.detonated = true;
+              explodeRocket(or.x, or.y + 18, or.team, deadSet, 96, 88, depth + 1);
+            }
+          }
+        }
+
+        // AOE blast damage + knockback to enemies
+        forEachGuyInRadius(wx, wy, AOE_R + 48, (target) => {
+          if (target.team === team || target.hp <= 0 || deadSet.has(target)) return;
+          const dx = target.x - wx;
+          const dy = target.y - wy;
+          const dist = Math.hypot(dx, dy);
+          const hitR = AOE_R + (target.unitType === 'giant' ? 38 : 0);
+          if (dist <= hitR) {
+            const falloff = Math.max(0.4, 1 - dist / hitR);
+            const inv = dist > 0.001 ? 1 / dist : 1;
+            const ux = dx * inv, uy = dy * inv;
+            const kbMult = target.unitType === 'giant' ? 0.2 : 1.0;
+            target.hp -= (customDmg + Math.random() * 16) * falloff;
+            target.hitFlash = 1.0;
+            target.vx += ux * 480 * falloff * kbMult;
+            target.vy += uy * 360 * falloff * kbMult;
+            if (target.hp <= 0) {
+              if (team === 'zombie' && target.unitType !== 'bomber') {
+                infectIntoZombie(target);
+              } else {
+                deadSet.add(target);
+                spawnPuffs(target.x, target.y - 14, target.unitType === 'giant' ? 14 : 7, target.team);
+                spawnShatterPuddle(target.x, target.y, target.team, ux * 220, uy * 160, target.unitType === 'giant');
+              }
+            }
+          }
+        });
+      }
+
+      // Shatter a defeated guy into a puddle of broken pieces + their little eyeball on the floor!
+      function spawnShatterPuddle(wx, wy, team, impulseX = 0, impulseY = 0, isGiant = false) {
+        const tc = TEAM_COLORS[team];
+        const colMain = `rgb(${tc.hi[0]}, ${tc.hi[1]}, ${tc.hi[2]})`;
+        const colDark = `rgb(${tc.outHi[0]}, ${tc.outHi[1]}, ${tc.outHi[2]})`;
+        const pScale = isGiant ? 3.8 : 1.0;
+
+        // In mega-battles with many bouncing shards already in flight, stamp directly onto floorCanvas (0ms!)
+        if (!isGiant && debris.length > 160) {
+          for (let i = 0; i < 6; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 4 + Math.random() * 14;
+            const sz = 2.6 + Math.random() * 3.5;
+            stampDebrisToFloor({
+              kind: 'shard',
+              x: wx + Math.cos(ang) * r,
+              y: wy + Math.sin(ang) * r * 0.65,
+              rot: Math.random() * Math.PI * 2,
+              col: i % 3 === 0 ? colDark : colMain,
+              verts: [[-sz, -sz * 0.6], [sz, -sz * 0.4], [sz * 0.6, sz * 0.7], [-sz * 0.8, sz * 0.5]],
+            });
+          }
+          stampDebrisToFloor({ kind: 'eye', x: wx + (Math.random() - 0.5) * 14, y: wy + (Math.random() - 0.5) * 8, rot: Math.random() * 6, eyeR: 3.6 });
+          return;
+        }
+
+        // Irregular broken body shards (massive chunks for Giants!)
+        const shardCount = isGiant ? 18 : 11;
+        for (let i = 0; i < shardCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (25 + Math.random() * 95) * (isGiant ? 1.85 : 1.0);
+          const size = (2.8 + Math.random() * 4.4) * pScale;
+          const verts = [];
+          const vn = 4 + (i % 2);
+          for (let v = 0; v < vn; v++) {
+            const va = (v / vn) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+            const vr = size * (0.65 + Math.random() * 0.55);
+            verts.push([Math.cos(va) * vr, Math.sin(va) * vr * 0.72]);
+          }
+          debris.push({
+            kind: 'shard',
+            x: wx + (Math.random() - 0.5) * 14 * pScale,
+            y: wy + (Math.random() - 0.5) * 8 * pScale,
+            z: (6 + Math.random() * 24) * (isGiant ? 2.5 : 1.0),
+            vx: Math.cos(ang) * spd + impulseX * 0.25,
+            vy: Math.sin(ang) * spd * 0.65 + impulseY * 0.2,
+            vz: (70 + Math.random() * 115) * (isGiant ? 1.6 : 1.0),
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 14,
+            col: i % 3 === 0 ? colDark : colMain,
+            verts,
+            settled: false,
+          });
+        }
+
+        // Their white eyeball piece rolls into the puddle too (giant eyeball for Giants!)
+        const eAng = Math.random() * Math.PI * 2;
+        const eSpd = (30 + Math.random() * 65) * (isGiant ? 1.6 : 1.0);
+        debris.push({
+          kind: 'eye',
+          eyeR: isGiant ? 15.0 : 3.6,
+          x: wx + (Math.random() - 0.5) * 8 * pScale,
+          y: wy,
+          z: (26 + Math.random() * 8) * (isGiant ? 2.6 : 1.0),
+          vx: Math.cos(eAng) * eSpd + impulseX * 0.2,
+          vy: Math.sin(eAng) * eSpd * 0.6 + impulseY * 0.15,
+          vz: (90 + Math.random() * 70) * (isGiant ? 1.5 : 1.0),
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          settled: false,
+        });
+
+        // Keep total floor debris capped so massive 200v200 battles stay locked at 60fps
+        if (debris.length > 900) {
+          debris.splice(0, debris.length - 900);
+        }
+      }
+
+      // Seed a quick starter 5v5 standoff so it's immediately ready to Fight!
+      for (let i = 0; i < 5; i++) {
+        createGuy(-190 - (i % 2) * 34, (i - 2) * 36, 'blue');
+        createGuy( 190 + (i % 2) * 34, (i - 2) * 36, 'red');
+      }
+
+      // -----------------------------------------------------------------------
+      // Input Handling
+      // -----------------------------------------------------------------------
+      const pointer = {
+        sx: W * 0.5,
+        sy: H * 0.5,
+        wx: 0,
+        wy: 0,
+        inside: false,
+        leftDown: false,
+        rightDown: false,
+        lastBasaltX: 0,
+        lastBasaltY: 0,
+        panning: false,
+        panStartX: 0,
+        panStartY: 0,
+        camStartX: 0,
+        camStartY: 0,
+      };
+
+      window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          SFX.unlock();
+          if (battleActive || savedFormation) {
+            btnReset.click();
+          } else {
+            setBattleActive(true);
+          }
+        } else if (e.key === '1') {
+          setTool('spawn');
+        } else if (e.key === '2') {
+          setTool('archer');
+        } else if (e.key === '3') {
+          setTool('shield');
+        } else if (e.key === '4') {
+          setTool('gun');
+        } else if (e.key === '5') {
+          setTool('giant');
+        } else if (e.key === '6') {
+          setTool('rpg');
+        } else if (e.key === '7') {
+          setTool('hobbit');
+        } else if (e.key === '8') {
+          setTool('zombie');
+        } else if (e.key === '9') {
+          setTool('sniper');
+        } else if (e.key === 'b' || e.key === 'B') {
+          setTool('bomber');
+        } else if (e.key === 'v' || e.key === 'V') {
+          setTool('savage');
+        } else if (e.key === 'a' || e.key === 'A') {
+          setTool('arsenal');
+        } else if (e.key === 'k' || e.key === 'K') {
+          setTool('bulk');
+        } else if (e.key === 'f' || e.key === 'F') {
+          setTool('flame');
+        } else if (e.key === '0') {
+          setTool('basalt');
+        } else if (e.key === 'm' || e.key === 'M') {
+          SFX.toggleMute();
+        } else if (e.key === 'Enter') {
+          setBattleActive(!battleActive);
+        } else if (e.key === 'r' || e.key === 'R') {
+          btnReset.click();
+        } else if (e.key === '[') {
+          if (activeTool === 'basalt') basaltBrushSize = Math.max(14, basaltBrushSize - 10);
+          else spawnBrushSize = Math.max(14, spawnBrushSize - 12);
+          syncBrushSlider();
+        } else if (e.key === ']') {
+          if (activeTool === 'basalt') basaltBrushSize = Math.min(180, basaltBrushSize + 10);
+          else spawnBrushSize = Math.min(180, spawnBrushSize + 12);
+          syncBrushSlider();
+        }
+      });
+
+      canvas.addEventListener('pointerleave', () => { pointer.inside = false; });
+
+      canvas.addEventListener('pointermove', (e) => {
+        pointer.inside = true;
+        pointer.sx = e.clientX;
+        pointer.sy = e.clientY;
+
+        if (pointer.panning) {
+          camera.x = pointer.camStartX + (e.clientX - pointer.panStartX);
+          camera.y = pointer.camStartY + (e.clientY - pointer.panStartY);
+        }
+
+        const w = screenToWorld(e.clientX, e.clientY);
+        pointer.wx = w.x;
+        pointer.wy = w.y;
+
+        if (pointer.panning) return;
+
+        if (activeTool === 'basalt') {
+          if ((pointer.leftDown || pointer.rightDown) && engine.strokeActive) {
+            if (Math.hypot(w.x - pointer.lastBasaltX, w.y - pointer.lastBasaltY) >= 2.5) {
+              engine.stampStrokeSegment(pointer.lastBasaltX, pointer.lastBasaltY, w.x, w.y, basaltBrushSize);
+              pointer.lastBasaltX = w.x;
+              pointer.lastBasaltY = w.y;
+            }
+          }
+          return;
+        }
+
+        if (pointer.rightDown) {
+          deleteGuyAt(w.x, w.y);
+        } else if (pointer.leftDown && activeTool !== 'basalt') {
+          trySpawnAt(w.x, w.y);
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        SFX.unlock();
+        pointer.inside = true;
+        pointer.sx = e.clientX;
+        pointer.sy = e.clientY;
+        const w = screenToWorld(e.clientX, e.clientY);
+        pointer.wx = w.x;
+        pointer.wy = w.y;
+
+        if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+          pointer.panning = true;
+          pointer.panStartX = e.clientX;
+          pointer.panStartY = e.clientY;
+          pointer.camStartX = camera.x;
+          pointer.camStartY = camera.y;
+          canvas.classList.add('panning');
+          return;
+        }
+
+        if (activeTool === 'basalt') {
+          if (e.button === 0) {
+            pointer.leftDown = true;
+            engine.beginStroke('add', 'basalt');
+            engine.stampStrokeSegment(w.x, w.y, w.x, w.y, basaltBrushSize);
+            pointer.lastBasaltX = w.x;
+            pointer.lastBasaltY = w.y;
+          } else if (e.button === 2) {
+            pointer.rightDown = true;
+            engine.beginStroke('carve', 'basalt');
+            engine.stampStrokeSegment(w.x, w.y, w.x, w.y, basaltBrushSize);
+            pointer.lastBasaltX = w.x;
+            pointer.lastBasaltY = w.y;
+          }
+          return;
+        }
+
+        if (e.button === 2) {
+          pointer.rightDown = true;
+          deleteGuyAt(w.x, w.y);
+          return;
+        }
+
+        if (e.button === 0) {
+          pointer.leftDown = true;
+          trySpawnAt(w.x, w.y);
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (e.button === 1 || pointer.panning) {
+          pointer.panning = false;
+          canvas.classList.remove('panning');
+          if (!spaceHeld) setTool(activeTool);
+        }
+        if (engine.strokeActive) {
+          engine.endStroke();
+          engine.ensureGeometry();
+          for (let i = 0; i < guys.length; i++) {
+            pushOutOfBasalt(guys[i], GUY_WALL_RADIUS);
+          }
+          if (battleActive) rebuildFlowFields();
+        }
+        if (e.button === 2) pointer.rightDown = false;
+        if (e.button === 0) pointer.leftDown = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const { ySquash } = engine.getViewMetrics();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        const before = screenToWorld(e.clientX, e.clientY);
+        camera.zoom = Math.max(0.2, Math.min(4.0, camera.zoom * factor));
+        camera.x = e.clientX - before.x * camera.zoom;
+        camera.y = e.clientY - before.y * camera.zoom * ySquash;
+        const w = screenToWorld(e.clientX, e.clientY);
+        pointer.wx = w.x;
+        pointer.wy = w.y;
+      }, { passive: false });
+
+      // -----------------------------------------------------------------------
+      // Rendering: Center Battle Divider + Red/Blue Little Guys
+      // -----------------------------------------------------------------------
+      function drawCenterDivider() {
+        const { ySquash } = engine.getViewMetrics();
+        const topY = (-camera.y) / (camera.zoom * ySquash) - 80;
+        const botY = (H - camera.y) / (camera.zoom * ySquash) + 80;
+
+        ctx.save();
+        // Subtle tinted territory glow on each side of the dividing line
+        const gradL = ctx.createLinearGradient(-46, 0, 0, 0);
+        gradL.addColorStop(0, 'rgba(37, 99, 235, 0)');
+        gradL.addColorStop(1, 'rgba(37, 99, 235, 0.065)');
+        ctx.fillStyle = gradL;
+        ctx.fillRect(-46, topY, 46, botY - topY);
+
+        const gradR = ctx.createLinearGradient(0, 0, 46, 0);
+        gradR.addColorStop(0, 'rgba(220, 38, 38, 0.065)');
+        gradR.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = gradR;
+        ctx.fillRect(0, topY, 46, botY - topY);
+
+        // Crisp center dashed line
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+        ctx.lineWidth = 2.4 / camera.zoom;
+        ctx.setLineDash([12 / camera.zoom, 10 / camera.zoom]);
+        ctx.beginPath();
+        ctx.moveTo(0, topY);
+        ctx.lineTo(0, botY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Clean BLUE / RED territory tags near top of viewport
+        const labelY = (-camera.y + 82) / (camera.zoom * ySquash);
+        ctx.font = `800 ${13 / camera.zoom}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.55)';
+        ctx.fillText('BLUE', -16 / camera.zoom, labelY);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+        ctx.fillText('RED', 16 / camera.zoom, labelY);
+        ctx.restore();
+      }
+
+      function drawGuy(guy, megaCrowd = false) {
+        const isHobbit = guy.unitType === 'hobbit';
+        const leapArc = guy.leapActive ? 4 * guy.leapT * (1 - guy.leapT) : 0;
+        const arc = guy.moving ? 4 * guy.hopPhase * (1 - guy.hopPhase) : 0;
+        const airY = guy.leapActive ? (46 * leapArc) : (guy.hopHeight * arc);
+
+        const singleArcSway = guy.leapActive ? 0 : (arc * 6.5 * guy.hopSide);
+        const singleArcTilt = guy.leapActive
+          ? (0.45 * leapArc * (guy.facing >= 0 ? 1 : -1))
+          : (arc * 0.22 * guy.hopSide);
+
+        // Snappy melee lunge offset
+        const lungeArc = guy.lungeT > 0 ? Math.sin(guy.lungeT * Math.PI) : 0;
+        const lungeX = guy.lungeDx * lungeArc * 11;
+        const lungeY = guy.lungeDy * lungeArc * 8;
+
+        let scaleX = 1;
+        let scaleY = 1;
+        if (guy.moving) {
+          const t = guy.hopPhase;
+          if (t < 0.16) {
+            const p = 1 - t / 0.16;
+            scaleX = 1 + 0.16 * p;
+            scaleY = 1 - 0.14 * p;
+          } else if (t > 0.84) {
+            const p = (t - 0.84) / 0.16;
+            scaleX = 1 + 0.15 * p;
+            scaleY = 1 - 0.13 * p;
+          } else {
+            scaleX = 0.90;
+            scaleY = 1.12;
+          }
+        } else {
+          const sq = guy.landSquash;
+          const idleBob = megaCrowd ? 0 : Math.sin(guy.time * 3.2) * 0.02;
+          scaleX = 1 + sq * 0.18 - idleBob;
+          scaleY = 1 - sq * 0.15 + idleBob;
+        }
+
+        const sc = guy.scale;
+
+        // 1. Soft ground shadow (skipped in 550+ mega-crowds for massive GPU speedup!)
+        if (!megaCrowd) {
+          const shadowScale = Math.max(0.55, 1 - airY / 65);
+          ctx.save();
+          ctx.translate(guy.x + singleArcSway * 0.25 + lungeX * 0.5, guy.y + 2 * sc + lungeY * 0.5);
+          ctx.fillStyle = `rgba(15, 15, 22, ${(0.16 * shadowScale).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 32 * sc * shadowScale, 10 * sc * shadowScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2. Blit cached high-DPI unit sprite (1 single GPU drawImage call instead of 25 vector paths!)
+        const drawX = guy.x + singleArcSway + lungeX;
+        const drawY = guy.y - airY + lungeY;
+        const flipX = guy.facingBlend;
+
+        const hpFrac = Math.max(0, Math.min(1, guy.hp / guy.maxHp));
+        const tc = TEAM_COLORS[guy.team];
+        const crackColor = `rgb(${tc.outLo[0]}, ${tc.outLo[1]}, ${tc.outLo[2]})`;
+        const isFlash = guy.hitFlash > 0;
+        const headX = 1;
+        const headY = isHobbit ? -102 : -136;
+
+        ctx.save();
+        ctx.translate(drawX, drawY);
+        ctx.rotate(singleArcTilt + lungeArc * 0.25 * (guy.lungeDx >= 0 ? 1 : -1));
+        ctx.scale(scaleX * sc, scaleY * sc);
+        ctx.scale(flipX, 1);
+
+        const sprite = getUnitSprite(guy.team, guy.unitType, isFlash, guy.attackCooldown < 1.0, megaCrowd);
+        ctx.drawImage(sprite, -SPRITE_OX, -SPRITE_OY, SPRITE_W, SPRITE_H);
+
+        // Gun, Sniper & Arsenal minigun muzzle flash starburst (only while firing!)
+        if ((guy.unitType === 'gun' || guy.unitType === 'sniper' || guy.unitType === 'arsenal') && guy.muzzleFlash > 0) {
+          const mf = guy.muzzleFlash;
+          const isSnip = guy.unitType === 'sniper';
+          const isArs = guy.unitType === 'arsenal';
+          const scM = (0.65 + mf * 0.55) * (isSnip ? 1.35 : isArs ? 1.25 : 1.0);
+          ctx.save();
+          ctx.translate(isSnip ? 116 : isArs ? 100 : 76, isSnip ? -103 : isArs ? -71 : -102.5);
+          ctx.scale(scM, scM);
+          ctx.fillStyle = `rgba(250, 204, 21, ${Math.min(1, mf * 1.3).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(14, -22);
+          ctx.lineTo(14, -9);
+          ctx.lineTo(42, 0);
+          ctx.lineTo(14, 9);
+          ctx.lineTo(14, 22);
+          ctx.lineTo(0, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = `rgba(255, 253, 230, ${Math.min(1, mf * 1.4).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -2.5);
+          ctx.lineTo(9, -11);
+          ctx.lineTo(9, -4.5);
+          ctx.lineTo(25, 0);
+          ctx.lineTo(9, 4.5);
+          ctx.lineTo(9, 11);
+          ctx.lineTo(0, 2.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Progressive damage cracks across belly, chest, and head as HP drops!
+        if (hpFrac < 0.85 && !isFlash) {
+          ctx.save();
+          ctx.strokeStyle = crackColor;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const v = guy.crackVariant || 0;
+          const flipC = (v & 1) ? -1 : 1;
+
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(-18 * flipC, -72);
+          ctx.lineTo(-9 * flipC, -61);
+          ctx.lineTo(-14 * flipC, -50);
+          ctx.lineTo(-4 * flipC, -42);
+          ctx.stroke();
+
+          if (hpFrac < 0.58) {
+            ctx.lineWidth = 3.0;
+            ctx.beginPath();
+            ctx.moveTo(-22 * flipC, headY - 8);
+            ctx.lineTo(-12 * flipC, headY + 1);
+            ctx.lineTo(-18 * flipC, headY + 12);
+            ctx.moveTo(-12 * flipC, headY + 1);
+            ctx.lineTo(-3 * flipC, headY + 6);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-9 * flipC, -61);
+            ctx.lineTo(4 * flipC, -65);
+            ctx.lineTo(13 * flipC, -55);
+            ctx.stroke();
+          }
+
+          if (hpFrac < 0.32) {
+            ctx.lineWidth = 3.4;
+            ctx.beginPath();
+            ctx.moveTo(16 * flipC, -80);
+            ctx.lineTo(6 * flipC, -67);
+            ctx.lineTo(14 * flipC, -49);
+            ctx.lineTo(22 * flipC, -43);
+            if (!isHobbit) {
+              ctx.moveTo(-12 * flipC, -106);
+              ctx.lineTo(0, -98);
+              ctx.lineTo(11 * flipC, -91);
+            }
+            ctx.moveTo(4 * flipC, headY - 25);
+            ctx.lineTo(-4 * flipC, headY - 13);
+            ctx.lineTo(8 * flipC, headY - 5);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // ONE BIG SIMPLE EYE (baked into sprite in 550+ mega-crowds; hidden under Arsenal's Helldiver helmet visor!)
+        if (!megaCrowd && guy.unitType !== 'arsenal') {
+          const eyeLocalX = headX + 2.5;
+          const eyeLocalY = headY - 2;
+          const eyeRx = 14.8;
+          const eyeRy = 15.6;
+
+          const lookTargetX = (battleActive && guy.targetEnemy) ? guy.targetEnemy.x : pointer.wx;
+          const lookTargetY = (battleActive && guy.targetEnemy) ? guy.targetEnemy.y - 24 : pointer.wy;
+
+          const eyeWorldX = drawX + eyeLocalX * flipX * scaleX * sc;
+          const eyeWorldY = drawY + eyeLocalY * scaleY * sc;
+          const lookDx = (lookTargetX - eyeWorldX) * (flipX >= 0 ? 1 : -1);
+          const lookDy = lookTargetY - eyeWorldY;
+          const lookDist = Math.hypot(lookDx, lookDy);
+          const maxPupil = 6.6;
+          const clamped = lookDist > 0.001 ? Math.min(maxPupil, lookDist * 0.16) : 0;
+          const px = lookDist > 0.001 ? (lookDx / lookDist) * clamped : 3;
+          const py = lookDist > 0.001 ? (lookDy / lookDist) * clamped : 0;
+
+          const blinkOpen = guy.blinkPhase > 0
+            ? Math.max(0.08, Math.abs(Math.cos(guy.blinkPhase * Math.PI)))
+            : 1;
+
+          ctx.save();
+          ctx.translate(eyeLocalX, eyeLocalY);
+          ctx.scale(1, blinkOpen);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, eyeRx, eyeRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = isFlash ? '#ffffff' : '#111114';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 7.2, 7.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        // Arrows that hit and stayed stuck inside this guy!
+        if (guy.stuckInMe && guy.stuckInMe.length > 0) {
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 2.4 / sc;
+          const stickLen = 13.5 / sc;
+          for (let i = 0; i < guy.stuckInMe.length; i++) {
+            const sa = guy.stuckInMe[i];
+            ctx.strokeStyle = isFlash ? '#ffffff' : sa.col;
+            ctx.beginPath();
+            ctx.moveTo(sa.lx, sa.ly);
+            ctx.lineTo(sa.lx - Math.cos(sa.ang) * stickLen, sa.ly - Math.sin(sa.ang) * stickLen);
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // Main Battle Simulation Loop
+      // -----------------------------------------------------------------------
+      let lastTime = performance.now();
+      let frameCounter = 0;
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Zero-cooldown non-overlapping hold-spawn!
+        if (pointer.leftDown && activeTool !== 'basalt' && !pointer.panning) {
+          trySpawnAt(pointer.wx, pointer.wy);
+        }
+        if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 26);
+
+        // Rebuild spatial hash grid once per frame (O(N) -> 10-20x faster separation, targeting & hits!)
+        rebuildSpatialGrid();
+
+        if (battleActive) {
+          flowTimer -= dt;
+          if (flowTimer <= 0) {
+            rebuildNextFlowField(); // Staggered 1 team at a time -> zero periodic spikes!
+            flowTimer = 0.18;
+          }
+        }
+
+        const deadSet = new Set();
+
+        for (let i = 0; i < guys.length; i++) {
+          const g = guys[i];
+          const prevX = g.x;
+          const prevY = g.y;
+          g.time += dt;
+          if (g.hitFlash > 0) g.hitFlash = Math.max(0, g.hitFlash - dt * 7);
+          if (g.muzzleFlash > 0) g.muzzleFlash = Math.max(0, g.muzzleFlash - dt * 9.5);
+          if (g.lungeT > 0) g.lungeT = Math.max(0, g.lungeT - dt * 5.5);
+          if (g.attackCooldown > 0) g.attackCooldown -= dt;
+          if (g.leapCooldown > 0) g.leapCooldown -= dt;
+          if (g.slowTimer > 0) g.slowTimer = Math.max(0, g.slowTimer - dt);
+          if (g.unitType === 'arsenal' && g.flameBurstTimer >= 3.0) {
+            g.flameBurstTimer -= dt;
+            if (g.flameBurstTimer <= 3.0) g.flameBurstTimer = 0;
+          }
+
+          // Apply knockback velocity decay
+          if (Math.abs(g.vx) > 0.5 || Math.abs(g.vy) > 0.5) {
+            g.x += g.vx * dt;
+            g.y += g.vy * dt;
+            g.vx *= Math.pow(0.04, dt);
+            g.vy *= Math.pow(0.04, dt);
+          }
+
+          if (battleActive) {
+            // Cached + spatial-grid nearest-enemy search (O(1) in clashes instead of O(N^2)!)
+            g.retargetTimer -= dt;
+            let nearest = g.targetEnemy;
+            let bestDist = Infinity;
+            if (!nearest || nearest.hp <= 0 || nearest.team === g.team || deadSet.has(nearest) || g.retargetTimer <= 0) {
+              nearest = null;
+              g.retargetTimer = 0.14 + Math.random() * 0.10;
+              // Fast local spatial grid check first — adds slight distance fuzz so guys randomly spread across similarly-close enemies!
+              let localChecks = 0;
+              let bestScore = Infinity;
+              forEachGuyInRadius(g.x, g.y, 110, (o) => {
+                if (o.team === g.team || o.hp <= 0 || deadSet.has(o)) return;
+                const d = Math.hypot(o.x - g.x, o.y - g.y);
+                const score = d + Math.random() * 36;
+                if (score < bestScore) { bestScore = score; bestDist = d; nearest = o; }
+                if (++localChecks >= 24) return true;
+              });
+              // O(1) sampled fallback across enemy teams (NEVER scans all 4,000 guys!)
+              if (!nearest) {
+                for (let tIdx = 0; tIdx < 3; tIdx++) {
+                  const tName = FLOW_TEAMS[tIdx];
+                  if (tName === g.team) continue;
+                  const list = teamLists[tName];
+                  const len = list.length;
+                  if (len === 0) continue;
+                  const samples = Math.min(len, 12);
+                  for (let s = 0; s < samples; s++) {
+                    const o = len <= 12 ? list[s] : list[(Math.random() * len) | 0];
+                    if (o.hp <= 0 || deadSet.has(o)) continue;
+                    const d = Math.hypot(o.x - g.x, o.y - g.y);
+                    if (d < bestDist) { bestDist = d; nearest = o; }
+                  }
+                }
+              }
+              g.targetEnemy = nearest;
+            } else {
+              bestDist = Math.hypot(nearest.x - g.x, nearest.y - g.y);
+            }
+
+            if (nearest) {
+              // Arsenal's Jericho missile backpack ALWAYS fires a salvo every 5 seconds during battle!
+              if (g.unitType === 'arsenal') {
+                g.jerichoTimer -= dt;
+                if (g.jerichoTimer <= 0) {
+                  g.jerichoTimer = 5.0 / (g.team === 'zombie' ? 1.2 : 1.0);
+                  fireJerichoSalvo(g);
+                }
+              }
+              const dx = nearest.x - g.x;
+              const dy = nearest.y - g.y;
+              if (Math.abs(dx) > 2) g.facing = dx >= 0 ? 1 : -1;
+
+              const isArcher = g.unitType === 'archer';
+              const isGun = g.unitType === 'gun';
+              const isRpg = g.unitType === 'rpg';
+              const isSniper = g.unitType === 'sniper';
+              const isArsenal = g.unitType === 'arsenal';
+              const isSavage = g.unitType === 'savage';
+              const isBulk = g.unitType === 'bulk';
+              const isFlame = g.unitType === 'flame';
+              const isGiant = g.unitType === 'giant';
+              const isHobbit = g.unitType === 'hobbit';
+              const isRanged = isArcher || isGun || isRpg || isSniper || isArsenal;
+              const targetGiantBonus = nearest.unitType === 'giant' ? 42 : 0;
+              const ATTACK_RANGE = isSniper ? 1440 : isArcher ? 624 : isRpg ? 585 : isGun ? 532 : isArsenal ? 410 : isFlame ? (245 + targetGiantBonus) : isGiant ? (85 + targetGiantBonus) : isBulk ? (36 + targetGiantBonus) : (27 + targetGiantBonus);
+              const canShoot = (isArcher && bestDist <= ATTACK_RANGE) ||
+                ((isGun || isRpg || isSniper || isArsenal || isFlame) && bestDist <= ATTACK_RANGE && hasLineOfSight(g.x, g.y, nearest.x, nearest.y, GUY_WALL_RADIUS));
+
+              // Ranged units sometimes panic & run away when a crowd of enemies gets close (cannot shoot while running!)
+              if (isRanged) {
+                if (g.retreatTimer > 0) {
+                  g.retreatTimer -= dt;
+                } else {
+                  g.retreatCheckTimer -= dt;
+                  if (g.retreatCheckTimer <= 0) {
+                    g.retreatCheckTimer = 0.45 + Math.random() * 0.35;
+                    let nearCount = 0;
+                    let ax = 0, ay = 0;
+                    forEachGuyInRadius(g.x, g.y, 138, (o) => {
+                      if (o.team === g.team || o.hp <= 0 || deadSet.has(o)) return;
+                      const odx = g.x - o.x, ody = g.y - o.y;
+                      const od = Math.hypot(odx, ody);
+                      if (od <= 138) {
+                        nearCount++;
+                        const inv = od > 0.001 ? 1 / od : 1;
+                        ax += odx * inv;
+                        ay += ody * inv;
+                      }
+                    });
+                    if (nearCount >= 3 && Math.random() < (nearCount >= 5 ? 0.65 : 0.42)) {
+                      const alen = Math.hypot(ax, ay);
+                      if (alen > 0.001) {
+                        g.retreatDx = ax / alen;
+                        g.retreatDy = ay / alen;
+                      } else {
+                        const a = Math.random() * Math.PI * 2;
+                        g.retreatDx = Math.cos(a);
+                        g.retreatDy = Math.sin(a);
+                      }
+                      g.retreatTimer = 0.70 + Math.random() * 0.55;
+                    }
+                  }
+                }
+              }
+
+              if (isRanged && g.retreatTimer > 0) {
+                // Fleeing from nearby enemy crowd — CANNOT shoot while running!
+                const hpFrac = Math.max(0, Math.min(1, g.hp / g.maxHp));
+                const hpSpeedMult = (0.70 + 0.30 * hpFrac) * (g.slowTimer > 0 ? 0.80 : 1.0);
+                g.x += g.retreatDx * g.speed * 1.08 * hpSpeedMult * dt;
+                g.y += g.retreatDy * g.speed * 1.08 * hpSpeedMult * dt;
+                if (Math.abs(g.retreatDx) > 0.08) g.facing = g.retreatDx >= 0 ? 1 : -1;
+                g.moving = true;
+                g.hopPhase += dt * g.hopFreq * 1.12 * hpSpeedMult;
+                if (g.hopPhase >= 1) {
+                  g.hopPhase -= Math.floor(g.hopPhase);
+                  g.hopSide *= -1;
+                }
+              } else if ((isHobbit || isSavage) && g.leapActive) {
+                // Mid-leap flying straight at the enemy!
+                g.x += g.leapVx * dt;
+                g.y += g.leapVy * dt;
+                g.leapT += dt / g.leapDur;
+                g.moving = false;
+                if (bestDist <= 28 + targetGiantBonus || g.leapT >= 1) {
+                  g.leapActive = false;
+                  g.leapT = 0;
+                  g.landSquash = 0.85;
+                  if (bestDist <= 38 + targetGiantBonus) {
+                    const inv = bestDist > 0.001 ? 1 / bestDist : 1;
+                    const ux = dx * inv, uy = dy * inv;
+                    if (isSavage) {
+                      nearest.hp -= (34 + Math.random() * 12); // Savage pounce knife slash!
+                      nearest.hitFlash = 1.0;
+                      const kb = 190 * (nearest.unitType === 'giant' ? 0.12 : 1.0);
+                      nearest.vx += ux * kb;
+                      nearest.vy += uy * (kb * 0.75);
+                      g.attackCooldown = 0.22;
+                      spawnSlashArc(nearest.x, nearest.y - 22, Math.atan2(uy, ux), g.team);
+                      SFX.hit(true);
+                    } else {
+                      nearest.hp -= (8 + Math.random() * 5); // Weak low Hobbit leap damage!
+                      nearest.hitFlash = 1.0;
+                      const kb = 95 * (nearest.unitType === 'giant' ? 0.06 : 1.0);
+                      nearest.vx += ux * kb;
+                      nearest.vy += uy * (kb * 0.75);
+                      g.vx -= ux * 65; // Cute little bounce back off the enemy!
+                      g.vy -= uy * 50;
+                      g.attackCooldown = 0.35;
+                      SFX.hit(false);
+                    }
+                    if (nearest.hp <= 0) {
+                      if (g.team === 'zombie') {
+                        infectIntoZombie(nearest);
+                      } else {
+                        deadSet.add(nearest);
+                        spawnPuffs(nearest.x, nearest.y - 14, nearest.unitType === 'giant' ? 14 : 7, nearest.team);
+                        spawnShatterPuddle(nearest.x, nearest.y, nearest.team, ux * 130, uy * 95, nearest.unitType === 'giant');
+                      }
+                    }
+                  }
+                }
+              } else if ((isHobbit || isSavage) && bestDist > 34 + targetGiantBonus && bestDist <= (isSavage ? 145 : 125) + targetGiantBonus && g.leapCooldown <= 0 && hasLineOfSight(g.x, g.y, nearest.x, nearest.y, GUY_WALL_RADIUS)) {
+                // Launch a scrappy Hobbit or ferocious Savage leap straight at the enemy!
+                const dur = Math.max(0.22, Math.min(0.36, bestDist / (isSavage ? 420 : 360)));
+                g.leapActive = true;
+                g.leapT = 0;
+                g.leapDur = dur;
+                g.leapVx = dx / dur;
+                g.leapVy = dy / dur;
+                g.leapCooldown = (isSavage ? 1.05 : 0.85) + Math.random() * 0.35;
+                g.facing = dx >= 0 ? 1 : -1;
+                spawnPuffs(g.x, g.y, 4, g.team);
+              } else if (isGiant) {
+                // Giant ALWAYS runs straight at enemies and stomps on every stride (shockwave AOE)!
+                const hpFrac = Math.max(0, Math.min(1, g.hp / g.maxHp));
+                const hpSpeedMult = (0.70 + 0.30 * hpFrac) * (g.slowTimer > 0 ? 0.80 : 1.0);
+                if (bestDist > 42 + targetGiantBonus) {
+                  let dirX = dx / bestDist;
+                  let dirY = dy / bestDist;
+                  const ff = flowFields[g.team];
+                  if (ff && !hasLineOfSight(g.x, g.y, nearest.x, nearest.y, GUY_WALL_RADIUS + 8)) {
+                    const steer = ff.getSteerDir(g.x, g.y);
+                    if (steer) { dirX = steer.x; dirY = steer.y; }
+                  }
+                  g.x += dirX * g.speed * hpSpeedMult * dt;
+                  g.y += dirY * g.speed * hpSpeedMult * dt;
+                  if (Math.abs(dirX) > 0.08) g.facing = dirX >= 0 ? 1 : -1;
+                }
+                g.moving = true;
+                g.hopPhase += dt * g.hopFreq * hpSpeedMult;
+                if (g.hopPhase >= 1) {
+                  g.hopPhase -= Math.floor(g.hopPhase);
+                  g.hopSide *= -1;
+                  g.landSquash = 0.9;
+                  triggerGiantStomp(g, deadSet);
+                }
+              } else if ((!isArcher && !isGun && !isRpg && !isSniper && !isArsenal && !isFlame && bestDist <= ATTACK_RANGE) || canShoot) {
+                // Close enough -> ATTACK!
+                g.moving = false;
+                g.hopPhase = 0;
+                if (g.attackCooldown <= 0) {
+                  const inv = bestDist > 0.001 ? 1 / bestDist : 1;
+                  const ux = dx * inv, uy = dy * inv;
+                  const cdDiv = g.team === 'zombie' ? 1.20 : 1.0; // Zombie variants attack 20% faster!
+                  if (isArcher) {
+                    g.attackCooldown = (0.85 + Math.random() * 0.25) / cdDiv;
+                    g.lungeT = 0.65;
+                    g.lungeDx = -ux * 0.35;
+                    g.lungeDy = -uy * 0.35;
+                    fireArrow(g, nearest);
+                  } else if (isGun) {
+                    g.attackCooldown = (0.95 + Math.random() * 0.25) / cdDiv;
+                    g.lungeT = 0.7;
+                    g.lungeDx = -ux * 0.5;
+                    g.lungeDy = -uy * 0.4;
+                    fireBullet(g, nearest);
+                  } else if (isArsenal) {
+                    const tick = (0.075 + Math.random() * 0.03) / cdDiv;
+                    g.attackCooldown = tick;
+                    g.lungeT = 0.32;
+                    g.lungeDx = -ux * 0.22;
+                    g.lungeDy = -uy * 0.16;
+                    fireMinigunBullet(g, nearest);
+                    // Arsenal's under-barrel flamethrower also fires when enemies get within 245px!
+                    if (bestDist <= 245 + targetGiantBonus) {
+                      if (g.flameBurstTimer < 3.0) {
+                        fireFlameStream(g, nearest);
+                        g.flameBurstTimer += tick;
+                        if (g.flameBurstTimer >= 3.0) g.flameBurstTimer = 4.0; // 1s cooldown (counts down from 4.0 to 3.0 -> 0)
+                      }
+                    }
+                  } else if (isFlame) {
+                    const tick = (0.10 + Math.random() * 0.03) / cdDiv;
+                    fireFlameStream(g, nearest);
+                    g.flameBurstTimer += tick;
+                    if (g.flameBurstTimer >= 3.0) {
+                      g.flameBurstTimer = 0;
+                      g.attackCooldown = 1.6 / cdDiv; // 1.6s fuel tank reload after 3s of shooting!
+                      puffs.push({
+                        x: g.x - g.facing * 12,
+                        y: g.y - 30,
+                        vx: -g.facing * 24,
+                        vy: -28,
+                        r: 5.5,
+                        col: 'rgba(180, 184, 192, ',
+                        t: 0,
+                        dur: 0.45,
+                      });
+                    } else {
+                      g.attackCooldown = tick;
+                    }
+                  } else if (isSniper) {
+                    g.attackCooldown = (3.4 + Math.random() * 0.6) / cdDiv;
+                    g.lungeT = 0.95;
+                    g.lungeDx = -ux * 0.9;
+                    g.lungeDy = -uy * 0.65;
+                    fireSniperBullet(g, nearest);
+                  } else if (isRpg) {
+                    g.attackCooldown = (10.4 + Math.random() * 1.9) / cdDiv;
+                    g.lungeT = 0.9;
+                    g.lungeDx = -ux * 0.85;
+                    g.lungeDy = -uy * 0.65;
+                    fireRocket(g, nearest);
+                  } else {
+                    g.lungeT = 1.0;
+                    g.lungeDx = ux;
+                    g.lungeDy = uy;
+                    const isShield = g.unitType === 'shield';
+                    const isZombieBase = g.unitType === 'zombie';
+                    const isBomber = g.unitType === 'bomber';
+                    if (isBomber) {
+                      // Bomber reaches the enemy -> HUGE DETONATE!
+                      g.hp = 0;
+                      g.exploded = true;
+                      deadSet.add(g);
+                      explodeRocket(g.x, g.y, g.team, deadSet, 172, 184, 0);
+                    } else {
+                    g.attackCooldown = isZombieBase ? (0.22 + Math.random() * 0.08)
+                      : (isSavage ? (0.25 + Math.random() * 0.10)
+                      : isBulk ? (0.60 + Math.random() * 0.16)
+                      : isShield ? (0.48 + Math.random() * 0.16)
+                      : isHobbit ? (0.34 + Math.random() * 0.14)
+                      : (0.36 + Math.random() * 0.14)) / cdDiv;
+
+                    const dmg = isZombieBase ? (9 + Math.random() * 4.5)
+                      : isBulk ? (44 + Math.random() * 14)
+                      : isSavage ? (32 + Math.random() * 12)
+                      : isShield ? (16 + Math.random() * 8)
+                      : isHobbit ? (7 + Math.random() * 5)
+                      : (20 + Math.random() * 10);
+                    nearest.hp -= dmg;
+                    nearest.hitFlash = 1.0;
+                    const kb = (isBulk ? 840 : isShield ? 360 : isSavage ? 210 : isZombieBase ? 165 : isHobbit ? 140 : 260) * (nearest.unitType === 'giant' ? (isBulk ? 0.38 : 0.14) : 1.0);
+                    nearest.vx += ux * kb;
+                    nearest.vy += uy * (kb * 0.78);
+                    if (isSavage) spawnSlashArc(nearest.x, nearest.y - 22, Math.atan2(uy, ux), g.team);
+                    if (isBulk) spawnDustKick(nearest.x, nearest.y, 7);
+                    SFX.hit(isShield || isSavage || isBulk);
+
+                    if (nearest.hp <= 0) {
+                      if (g.team === 'zombie') {
+                        infectIntoZombie(nearest);
+                      } else {
+                        deadSet.add(nearest);
+                        spawnPuffs(nearest.x, nearest.y - 14, nearest.unitType === 'giant' ? 14 : 7, nearest.team);
+                        spawnShatterPuddle(nearest.x, nearest.y, nearest.team, ux * 150, uy * 110, nearest.unitType === 'giant');
+                      }
+                    }
+                    }
+                  }
+                }
+              } else {
+                // Chase enemy: speed drops smoothly down to 70% as HP approaches 0!
+                const hpFrac = Math.max(0, Math.min(1, g.hp / g.maxHp));
+                const hpSpeedMult = (0.70 + 0.30 * hpFrac) * (g.slowTimer > 0 ? 0.80 : 1.0);
+                let dirX = dx / bestDist;
+                let dirY = dy / bestDist;
+                const ff = flowFields[g.team];
+                if (ff && !hasLineOfSight(g.x, g.y, nearest.x, nearest.y, GUY_WALL_RADIUS + 4)) {
+                  const steer = ff.getSteerDir(g.x, g.y);
+                  if (steer) {
+                    dirX = steer.x;
+                    dirY = steer.y;
+                  }
+                }
+
+                g.x += dirX * g.speed * hpSpeedMult * dt;
+                g.y += dirY * g.speed * hpSpeedMult * dt;
+                if (Math.abs(dirX) > 0.08) g.facing = dirX >= 0 ? 1 : -1;
+
+                g.moving = true;
+                g.hopPhase += dt * g.hopFreq * hpSpeedMult;
+                if (g.hopPhase >= 1) {
+                  g.hopPhase -= Math.floor(g.hopPhase);
+                  g.hopSide *= -1;
+                }
+              }
+            } else {
+              g.moving = false;
+            }
+          } else {
+            g.targetEnemy = null;
+            const dx = pointer.wx - g.x;
+            if (Math.abs(dx) > 8) g.facing = dx >= 0 ? 1 : -1;
+            if (g.landSquash > 0) g.landSquash = Math.max(0, g.landSquash - dt * 7.5);
+          }
+
+          pushOutOfBasalt(g, GUY_WALL_RADIUS);
+
+          // Smooth tracked velocity so archers can predict where enemies will be!
+          if (dt > 0.001) {
+            const instVx = (g.x - prevX) / dt;
+            const instVy = (g.y - prevY) / dt;
+            g.moveVx += (instVx - g.moveVx) * Math.min(1, dt * 8);
+            g.moveVy += (instVy - g.moveVy) * Math.min(1, dt * 8);
+          }
+
+          g.facingBlend += (g.facing - g.facingBlend) * Math.min(1, dt * 18);
+          if (Math.abs(g.facingBlend) < 0.08) g.facingBlend = g.facing * 0.08;
+
+          if (g.blinkPhase > 0) {
+            g.blinkPhase += dt * 8.0;
+            if (g.blinkPhase >= 1) g.blinkPhase = 0;
+          } else {
+            g.blinkTimer -= dt;
+            if (g.blinkTimer <= 0) {
+              g.blinkPhase = 0.01;
+              g.blinkTimer = 2.2 + Math.random() * 3.4;
+            }
+          }
+        }
+
+        // Update arcing lines (hit enemies on descent, or stick into the ground at an angle!)
+        for (let i = arrows.length - 1; i >= 0; i--) {
+          const a = arrows[i];
+          a.x += a.vx * dt;
+          a.y += a.vy * dt;
+          a.vz -= a.grav * dt;
+          a.z += a.vz * dt;
+
+          // Check enemy hit using Spatial Hash Grid (O(1) per arrow instead of O(N)!)
+          let hit = false;
+          if (a.z > -4) {
+            forEachGuyInRadius(a.x, a.y, 64, (target) => {
+              if (target.team === a.team || target.hp <= 0 || deadSet.has(target)) return;
+              const isG = target.unitType === 'giant';
+              const maxZ = isG ? 210 : 42;
+              const hitR = isG ? 56 : 18;
+              if (a.z < maxZ && Math.hypot(target.x - a.x, target.y - a.y) < hitR) {
+                const spd = Math.hypot(a.vx, a.vy) || 1;
+                const ux = a.vx / spd, uy = a.vy / spd;
+                const dmgMult = target.unitType === 'shield' ? 0.32 : 1.0;
+                target.hp -= (24 + Math.random() * 8) * dmgMult;
+                target.hitFlash = 1.0;
+                const kbMult = isG ? 0.08 : target.unitType === 'shield' ? 0.4 : 1.0;
+                target.vx += ux * 115 * kbMult;
+                target.vy += uy * 85 * kbMult;
+
+                if (target.hp > 0) {
+                  const impAng = Math.atan2(a.vy - a.vz, a.vx);
+                  const flip = target.facing >= 0 ? 1 : -1;
+                  const localAng = flip === 1 ? impAng : (Math.PI - impAng);
+                  const lx = ((a.x - target.x) / target.scale) * flip;
+                  const ly = -(a.z / target.scale);
+                  target.stuckInMe.push({
+                    lx: Math.max(-32, Math.min(32, lx)),
+                    ly: Math.max(-155, Math.min(-30, ly)),
+                    ang: localAng,
+                    col: a.col,
+                  });
+                  if (target.stuckInMe.length > (isG ? 28 : 10)) target.stuckInMe.shift();
+                } else if (a.team === 'zombie') {
+                  infectIntoZombie(target);
+                } else {
+                  deadSet.add(target);
+                  spawnPuffs(target.x, target.y - 14, isG ? 14 : 7, target.team);
+                  spawnShatterPuddle(target.x, target.y, target.team, ux * 150, uy * 110, isG);
+                }
+                hit = true;
+                return true;
+              }
+            });
+          }
+          if (hit) {
+            arrows.splice(i, 1);
+            continue;
+          }
+
+          // Landed on the ground -> stamp directly onto the static floor layer (0ms/frame forever!)
+          if (a.z <= 0) {
+            const impactAng = Math.atan2(a.vy - a.vz, a.vx);
+            if (!isBlocked(a.x, a.y, 4)) {
+              stampStuckArrowToFloor(a.x, a.y, impactAng, a.col);
+            }
+            arrows.splice(i, 1);
+          }
+        }
+
+        // Update super-fast gun & overflow-piercing sniper bullets!
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          const subSteps = b.isSniper ? 5 : 3;
+          const subDt = dt / subSteps;
+          let removed = false;
+          for (let s = 0; s < subSteps && !removed; s++) {
+            b.x += b.vx * subDt;
+            b.y += b.vy * subDt;
+            b.life -= subDt;
+
+            if (isBlocked(b.x, b.y + 18, 4)) {
+              spawnDustKick(b.x, b.y + 18, b.isSniper ? 9 : 6);
+              removed = true;
+              break;
+            }
+            forEachGuyInRadius(b.x, b.y + 22, 68, (target) => {
+              if (target.team === b.team || target.hp <= 0 || deadSet.has(target)) return;
+              if (b.hitIds && b.hitIds.has(target.id)) return;
+              const isG = target.unitType === 'giant';
+              const hitR = isG ? 58 : 16;
+              const hitCy = target.y - (isG ? 95 : 22);
+              if (Math.hypot(target.x - b.x, hitCy - b.y) < hitR) {
+                const spd = Math.hypot(b.vx, b.vy) || 1;
+                const ux = b.vx / spd, uy = b.vy / spd;
+                if (b.isSniper) {
+                  // Overflow-piercing sniper shot: spends only the HP needed to kill, keeps piercing with leftover damage!
+                  b.hitIds.add(target.id);
+                  const needed = target.hp;
+                  const dealt = Math.min(needed, b.remDmg);
+                  target.hp -= dealt;
+                  b.remDmg -= dealt;
+                  target.hitFlash = 1.0;
+                  const kbMult = isG ? 0.16 : 1.0;
+                  target.vx += ux * 280 * kbMult;
+                  target.vy += uy * 200 * kbMult;
+                  spawnDustKick(target.x, target.y, 6);
+                  if (target.hp <= 0) {
+                    if (b.team === 'zombie') {
+                      infectIntoZombie(target);
+                    } else {
+                      deadSet.add(target);
+                      spawnPuffs(target.x, target.y - 14, isG ? 14 : 8, target.team);
+                      spawnShatterPuddle(target.x, target.y, target.team, ux * 280, uy * 200, isG);
+                    }
+                  }
+                  if (b.remDmg <= 0.5) {
+                    removed = true;
+                    return true;
+                  }
+                } else {
+                  const dmgMult = target.unitType === 'shield' ? 0.45 : 1.0;
+                  target.hp -= b.remDmg * dmgMult;
+                  target.hitFlash = 1.0;
+                  const kbMult = isG ? 0.1 : target.unitType === 'shield' ? 0.5 : 1.0;
+                  target.vx += ux * 190 * kbMult;
+                  target.vy += uy * 140 * kbMult;
+                  spawnDustKick(target.x, target.y, 5);
+                  if (target.hp <= 0) {
+                    if (b.team === 'zombie') {
+                      infectIntoZombie(target);
+                    } else {
+                      deadSet.add(target);
+                      spawnPuffs(target.x, target.y - 14, isG ? 14 : 7, target.team);
+                      spawnShatterPuddle(target.x, target.y, target.team, ux * 200, uy * 140, isG);
+                    }
+                  }
+                  removed = true;
+                  return true;
+                }
+              }
+            });
+            if (!removed && b.life <= 0) {
+              spawnDustKick(b.x, b.y + 20, b.isSniper ? 8 : 7);
+              removed = true;
+            }
+          }
+          if (removed) bullets.splice(i, 1);
+        }
+
+        // Update flying RPG rockets -> collide with enemies, Basalt walls, OR OTHER ROCKETS (chain reaction!)
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          if (r.detonated) { rockets.splice(i, 1); continue; }
+          const subSteps = 2;
+          const subDt = dt / subSteps;
+          r.smokeT -= dt;
+          if (r.smokeT <= 0) {
+            r.smokeT = 0.032;
+            puffs.push({
+              x: r.x,
+              y: r.y,
+              vx: (Math.random() - 0.5) * 16,
+              vy: -10 - Math.random() * 10,
+              r: 3.4,
+              col: 'rgba(195, 195, 202, ',
+              t: 0,
+              dur: 0.26,
+            });
+          }
+
+          let removed = false;
+          for (let s = 0; s < subSteps && !removed; s++) {
+            r.x += r.vx * subDt;
+            r.y += r.vy * subDt;
+            r.life -= subDt;
+
+            // Rocket-vs-Rocket midair collision -> BOTH explode!
+            for (let k = i - 1; k >= 0; k--) {
+              const other = rockets[k];
+              if (other.detonated) continue;
+              if (Math.hypot(other.x - r.x, other.y - r.y) < 22) {
+                r.detonated = true;
+                other.detonated = true;
+                explodeRocket(r.x, r.y + 18, r.team, deadSet);
+                explodeRocket(other.x, other.y + 18, other.team, deadSet);
+                removed = true;
+                break;
+              }
+            }
+            if (removed) break;
+
+            if (isBlocked(r.x, r.y + 18, 4)) {
+              r.detonated = true;
+              explodeRocket(r.x, r.y + 18, r.team, deadSet);
+              removed = true;
+              break;
+            }
+            forEachGuyInRadius(r.x, r.y + 22, 72, (target) => {
+              if (target.team === r.team || target.hp <= 0 || deadSet.has(target)) return;
+              const isG = target.unitType === 'giant';
+              const hitR = isG ? 62 : 21;
+              const hitCy = target.y - (isG ? 95 : 22);
+              if (Math.hypot(target.x - r.x, hitCy - r.y) < hitR) {
+                r.detonated = true;
+                explodeRocket(target.x, target.y, r.team, deadSet);
+                removed = true;
+                return true;
+              }
+            });
+            if (!removed && r.life <= 0) {
+              // Reached max range without hitting anything -> auto-explode into paint!
+              r.detonated = true;
+              explodeRocket(r.x, r.y + 20, r.team, deadSet);
+              removed = true;
+            }
+          }
+          if (removed || r.detonated) rockets.splice(i, 1);
+        }
+
+        // Update Arsenal Jericho cluster missiles: 1 big -> 2 -> (on target) 4 -> (0.5s later) 8 fast spinny micro-missiles!
+        const newJerichos = [];
+        for (let i = jerichos.length - 1; i >= 0; i--) {
+          const m = jerichos[i];
+          m.life -= dt;
+          let splitOut = false;
+
+          if (m.loopTime > 0) {
+            m.loopTime -= dt;
+            m.ang += m.loopTurn * dt;
+            m.z = Math.min(115, m.z + 95 * dt);
+            m.x += Math.cos(m.ang) * m.spd * dt;
+            m.y += Math.sin(m.ang) * m.spd * dt;
+
+            if (m.loopTime <= 0) {
+              if (m.stage === 0) {
+                // Stage 0 (1 big) -> splits into 2 medium (Stage 1)!
+                for (let side = -1; side <= 1; side += 2) {
+                  newJerichos.push({
+                    team: m.team,
+                    x: m.x,
+                    y: m.y,
+                    z: m.z,
+                    ang: m.ang + side * 0.48,
+                    spd: 365 + Math.random() * 45,
+                    stage: 1,
+                    sizeScale: 1.32,
+                    loopTime: 0.34 + Math.random() * 0.10,
+                    loopTurn: side * (9.0 + Math.random() * 3.5),
+                    splitTimer: -1,
+                    spinTime: 0,
+                    spinCd: 0.45,
+                    spinRate: 0,
+                    target: null,
+                    life: 4.5,
+                    trail: [{ x: m.x, y: m.y - m.z }],
+                    sampleAcc: 0,
+                  });
+                }
+                puffs.push({ x: m.x, y: m.y - m.z, vx: 0, vy: -8, r: 8.5, col: 'rgba(255, 220, 175, ', t: 0, dur: 0.22 });
+                SFX.jerichoWhizz();
+                splitOut = true;
+              } else if (m.stage === 1) {
+                // Stage 1 (2) start targeting -> IMMEDIATELY split into 4 (Stage 2)!
+                for (let side = -1; side <= 1; side += 2) {
+                  newJerichos.push({
+                    team: m.team,
+                    x: m.x,
+                    y: m.y,
+                    z: m.z,
+                    ang: m.ang + side * 0.44,
+                    spd: 430 + Math.random() * 55,
+                    stage: 2,
+                    sizeScale: 0.98,
+                    loopTime: 0,
+                    loopTurn: 0,
+                    splitTimer: 0.50, // Splits into 8 exactly 0.5s later!
+                    spinTime: 0,
+                    spinCd: 0.65,
+                    spinRate: 0,
+                    target: pickFarEnemy(m.x, m.y, m.team, deadSet),
+                    life: 4.2,
+                    trail: [{ x: m.x, y: m.y - m.z }],
+                    sampleAcc: 0,
+                  });
+                }
+                puffs.push({ x: m.x, y: m.y - m.z, vx: 0, vy: -6, r: 6.5, col: 'rgba(255, 220, 175, ', t: 0, dur: 0.2 });
+                SFX.jerichoWhizz();
+                splitOut = true;
+              } else {
+                m.target = pickFarEnemy(m.x, m.y, m.team, deadSet);
+              }
+            }
+          } else {
+            // Stage 2 (4) splits into 8 (Stage 3) after 0.5 seconds!
+            if (m.stage === 2 && m.splitTimer > 0) {
+              m.splitTimer -= dt;
+              if (m.splitTimer <= 0) {
+                for (let side = -1; side <= 1; side += 2) {
+                  newJerichos.push({
+                    team: m.team,
+                    x: m.x,
+                    y: m.y,
+                    z: m.z,
+                    ang: m.ang + side * 0.40,
+                    spd: Math.max(480, m.spd + 45),
+                    stage: 3,
+                    sizeScale: 0.72,
+                    loopTime: 0,
+                    loopTurn: 0,
+                    splitTimer: -1,
+                    spinTime: 0,
+                    spinCd: 0.22 + Math.random() * 0.42,
+                    spinRate: 0,
+                    target: pickFarEnemy(m.x, m.y, m.team, deadSet),
+                    life: 4.0,
+                    trail: [{ x: m.x, y: m.y - m.z }],
+                    sampleAcc: 0,
+                  });
+                }
+                puffs.push({ x: m.x, y: m.y - m.z, vx: 0, vy: -4, r: 5.0, col: 'rgba(255, 220, 175, ', t: 0, dur: 0.18 });
+                SFX.jerichoWhizz();
+                splitOut = true;
+              }
+            }
+
+            if (!splitOut) {
+              if (!m.target || m.target.hp <= 0 || deadSet.has(m.target) || m.target.team === m.team) {
+                m.target = pickFarEnemy(m.x, m.y, m.team, deadSet);
+              }
+              m.spd = Math.min(690, m.spd + 380 * dt);
+              if (m.spinTime > 0) {
+                // Playful mid-flight barrel-loop spin!
+                m.spinTime -= dt;
+                m.ang += m.spinRate * dt;
+              } else if (m.target) {
+                const tx = m.target.x;
+                const ty = m.target.y - 16;
+                const dist = Math.hypot(tx - m.x, ty - m.y);
+                m.spinCd -= dt;
+                if (m.stage >= 3 && m.spinCd <= 0 && dist > 135) {
+                  m.spinTime = 0.24 + Math.random() * 0.14;
+                  m.spinRate = (Math.random() < 0.5 ? 1 : -1) * (16.0 + Math.random() * 5.0);
+                  m.spinCd = 0.55 + Math.random() * 0.60;
+                  SFX.jerichoWhizz();
+                } else {
+                  const desired = Math.atan2(ty - m.y, tx - m.x);
+                  let diff = desired - m.ang;
+                  while (diff > Math.PI) diff -= Math.PI * 2;
+                  while (diff < -Math.PI) diff += Math.PI * 2;
+                  const maxTurn = 5.8 * dt; // Max turn speed!
+                  m.ang += Math.max(-maxTurn, Math.min(maxTurn, diff));
+                }
+                const targetZ = Math.min(95, dist * 0.24);
+                m.z += (targetZ - m.z) * Math.min(1, dt * 5.5);
+              } else {
+                m.z = Math.max(0, m.z - 140 * dt);
+              }
+              m.x += Math.cos(m.ang) * m.spd * dt;
+              m.y += Math.sin(m.ang) * m.spd * dt;
+            }
+          }
+
+          if (splitOut) {
+            jerichos.splice(i, 1);
+            continue;
+          }
+
+          m.sampleAcc += dt;
+          if (m.sampleAcc >= 0.015) {
+            m.sampleAcc = 0;
+            m.trail.push({ x: m.x, y: m.y - m.z });
+            if (m.trail.length > 18) m.trail.shift();
+          }
+
+          let boom = m.life <= 0 || (m.loopTime <= 0 && m.z <= 2);
+          if (!boom && m.loopTime <= 0 && m.z < 45) {
+            forEachGuyInRadius(m.x, m.y, 44, (target) => {
+              if (target.team === m.team || target.hp <= 0 || deadSet.has(target)) return;
+              const hitR = target.unitType === 'giant' ? 54 : 20;
+              if (Math.hypot(target.x - m.x, target.y - m.y) < hitR) {
+                boom = true;
+                return true;
+              }
+            });
+          }
+          if (boom) {
+            explodeJericho(m.x, m.y, m.team, deadSet);
+            jerichos.splice(i, 1);
+          }
+        }
+        for (let k = 0; k < newJerichos.length; k++) jerichos.push(newJerichos[k]);
+
+        // Update arcing liquid paint droplets -> paint the tan floor on landing!
+        for (let i = paintDrops.length - 1; i >= 0; i--) {
+          const d = paintDrops[i];
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.vz -= 680 * dt;
+          d.z += d.vz * dt;
+          if (d.z <= 0) {
+            addPaintSplat(d.x, d.y, d.r * 2.0, d.col);
+            paintDrops.splice(i, 1);
+          }
+        }
+
+        // Update & apply damage for Flamethrower swirling fire particles (burning phase t < 0.65)!
+        for (let i = swirlSmokes.length - 1; i >= 0; i--) {
+          const s = swirlSmokes[i];
+          s.t += dt / s.dur;
+          if (s.t >= 1) { swirlSmokes.splice(i, 1); continue; }
+
+          const curl = s.turnRate * (1 - s.t * 0.45) + Math.sin(s.wobblePhase + s.t * s.wobbleFreq) * s.wobbleAmp;
+          s.ang += curl * dt;
+          s.spd *= Math.pow(0.24, dt);
+          s.x += Math.cos(s.ang) * s.spd * dt;
+          s.y += Math.sin(s.ang) * s.spd * dt;
+
+          s.sampleAcc += dt;
+          if (s.sampleAcc >= 0.022) {
+            s.sampleAcc = 0;
+            s.trail.push({ x: s.x, y: s.y });
+            if (s.trail.length > (s.maxTrail || 10)) s.trail.shift();
+          }
+
+          if (s.dmg && s.t < 0.65) {
+            if (isBlocked(s.x, s.y + 18, 4)) { s.dmg = 0; s.spd *= 0.2; continue; }
+            forEachGuyInRadius(s.x, s.y + 22, 54, (target) => {
+              if (target.team === s.team || target.hp <= 0 || deadSet.has(target)) return;
+              if (s.hitIds.has(target.id)) return;
+              const isG = target.unitType === 'giant';
+              const hitR = (isG ? 56 : 19) + s.r * 0.8;
+              const hitCy = target.y - (isG ? 95 : 22);
+              if (Math.hypot(target.x - s.x, hitCy - s.y) < hitR) {
+                s.hitIds.add(target.id);
+                const flameMult = target.unitType === 'shield' ? 0.45 : 1.0;
+                target.hp -= s.dmg * flameMult;
+                target.hitFlash = 1.0;
+                target.slowTimer = Math.max(target.slowTimer, 1.4);
+                const kbMult = isG ? 0.05 : 0.45;
+                target.vx += Math.cos(s.ang) * 70 * kbMult;
+                target.vy += Math.sin(s.ang) * 55 * kbMult;
+                if (target.hp <= 0) {
+                  if (s.team === 'zombie') {
+                    infectIntoZombie(target);
+                  } else {
+                    deadSet.add(target);
+                    spawnPuffs(target.x, target.y - 14, isG ? 14 : 6, target.team);
+                    spawnShatterPuddle(target.x, target.y, target.team, Math.cos(s.ang) * 110, Math.sin(s.ang) * 85, isG);
+                  }
+                }
+              }
+            });
+          }
+        }
+
+        // Any Bomber or Arsenal that died from ANY source explodes in a huge chain-reaction blast!
+        if (deadSet.size > 0) {
+          let guard = 0;
+          let foundNew = true;
+          while (foundNew && guard++ < 6) {
+            foundNew = false;
+            for (const deadGuy of Array.from(deadSet)) {
+              if (deadGuy.unitType === 'bomber' && !deadGuy.exploded) {
+                deadGuy.exploded = true;
+                explodeRocket(deadGuy.x, deadGuy.y, deadGuy.team, deadSet, 172, 184, 0);
+                foundNew = true;
+              } else if (deadGuy.unitType === 'arsenal' && !deadGuy.exploded) {
+                deadGuy.exploded = true;
+                explodeArsenalSmoke(deadGuy.x, deadGuy.y, deadGuy.team, deadSet);
+                foundNew = true;
+              }
+            }
+          }
+          for (let i = guys.length - 1; i >= 0; i--) {
+            if (deadSet.has(guys[i])) guys.splice(i, 1);
+          }
+          updateScores();
+        }
+
+        // Firm O(N) Unit-to-Unit Collision — powered by Rust WASM when loaded (zero GC!), JS fallback otherwise!
+        frameCounter++;
+        const sepPasses = guys.length <= 1400 ? 2 : 1;
+        if (wasmSim && guys.length > 1) {
+          const n = Math.min(guys.length, 16384);
+          const wx = wasmSim.posX, wy = wasmSim.posY, wr = wasmSim.rad;
+          for (let i = 0; i < n; i++) {
+            const g = guys[i];
+            wx[i] = g.x;
+            wy[i] = g.y;
+            wr[i] = g.unitType === 'giant' ? 38 : g.unitType === 'hobbit' ? 10 : 12;
+          }
+          wasmSim.solve(n, sepPasses);
+          for (let i = 0; i < n; i++) {
+            const g = guys[i];
+            g.x = wx[i];
+            g.y = wy[i];
+            pushOutOfBasalt(g, GUY_WALL_RADIUS);
+          }
+        } else {
+          for (let pass = 0; pass < sepPasses; pass++) {
+            for (let i = 0; i < guys.length; i++) {
+              const a = guys[i];
+              const radA = a.unitType === 'giant' ? 38 : a.unitType === 'hobbit' ? 10 : 12;
+              let checks = 0;
+              forEachGuyInRadius(a.x, a.y, radA + 16, (b) => {
+                if (b.id <= a.id) return;
+                const radB = b.unitType === 'giant' ? 38 : b.unitType === 'hobbit' ? 10 : 12;
+                const minD = radA + radB;
+                let dx = b.x - a.x;
+                let dy = (b.y - a.y) * 1.3;
+                let d = Math.hypot(dx, dy);
+                if (d < minD) {
+                  let ux, uy;
+                  if (d > 0.001) { ux = dx / d; uy = dy / d; }
+                  else { const ang = (a.id * 1.618 + b.id) % (Math.PI * 2); ux = Math.cos(ang); uy = Math.sin(ang); }
+                  const overlap = (minD - d) * 0.56;
+                  const wA = a.unitType === 'giant' && b.unitType !== 'giant' ? 0.15 : 0.5;
+                  const wB = 1 - wA;
+                  a.x -= ux * overlap * (wA * 2);
+                  a.y -= (uy * overlap * (wA * 2)) / 1.3;
+                  b.x += ux * overlap * (wB * 2);
+                  b.y += (uy * overlap * (wB * 2)) / 1.3;
+                }
+                if (++checks >= 16) return true;
+              });
+              if (pass === sepPasses - 1) pushOutOfBasalt(a, GUY_WALL_RADIUS);
+            }
+          }
+        }
+
+        // 1. Render white/tan baseplate + Basalt cliffs (with subtle Giant stomp screen shake!)
+        const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 1.4 : 0;
+        const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 1.4 : 0;
+        const renderCam = screenShake > 0
+          ? { x: camera.x + shakeX, y: camera.y + shakeY, zoom: camera.zoom }
+          : camera;
+        engine.render(ctx, W, H, renderCam, {});
+
+        // 2. Render center battle line, shockwaves, debris, guys, puffs, arrows, & bullets
+        const { ySquash } = engine.getViewMetrics();
+        ctx.save();
+        ctx.translate(renderCam.x, renderCam.y);
+        ctx.scale(renderCam.zoom, renderCam.zoom * ySquash);
+
+        drawCenterDivider();
+
+        // 1 single GPU blit for ALL settled paint splats, stuck arrows, & broken shard puddles!
+        if (floorHasMarks) {
+          ctx.drawImage(floorCanvas, -FLOOR_HALF_W, -FLOOR_HALF_H);
+        }
+
+        // Giant stomp shockwave AOE rings on the arena floor!
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.t += dt / sw.dur;
+          if (sw.t >= 1) { shockwaves.splice(i, 1); continue; }
+          const ease = 1 - Math.pow(1 - sw.t, 3);
+          const rad = 18 + ease * (sw.maxR - 18);
+          const alpha = 1 - sw.t;
+          ctx.fillStyle = `rgba(255, 250, 240, ${(0.18 * alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(sw.x, sw.y, rad, rad * 0.62, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `${sw.col}${(0.68 * alpha).toFixed(3)})`;
+          ctx.lineWidth = (5.5 * (1 - sw.t * 0.6));
+          ctx.beginPath();
+          ctx.ellipse(sw.x, sw.y, rad, rad * 0.62, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Update & draw ONLY currently-bouncing debris (stamps to static floor & removes once settled!)
+        for (let i = debris.length - 1; i >= 0; i--) {
+          const d = debris[i];
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.vz -= 520 * dt;
+          d.z += d.vz * dt;
+          d.rot += d.vrot * dt;
+          if (d.z <= 0) {
+            d.z = 0;
+            if (Math.abs(d.vz) > 38) {
+              d.vz = -d.vz * 0.34;
+              d.vx *= 0.52;
+              d.vy *= 0.52;
+              d.vrot *= 0.5;
+            } else {
+              stampDebrisToFloor(d);
+              debris.splice(i, 1);
+              continue;
+            }
+          }
+
+          ctx.save();
+          ctx.translate(d.x, d.y - d.z);
+          ctx.rotate(d.rot);
+          if (d.kind === 'eye') {
+            const er = d.eyeR || 3.6;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, er, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#111114';
+            ctx.beginPath();
+            ctx.arc(er * 0.3, er * 0.06, er * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = d.col;
+            ctx.beginPath();
+            ctx.moveTo(d.verts[0][0], d.verts[0][1]);
+            for (let v = 1; v < d.verts.length; v++) {
+              ctx.lineTo(d.verts[v][0], d.verts[v][1]);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Puffs
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const p = puffs[i];
+          p.t += dt / p.dur;
+          if (p.t >= 1) { puffs.splice(i, 1); continue; }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.9;
+          p.vy *= 0.9;
+          ctx.fillStyle = `${p.col}${(0.45 * (1 - p.t)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (0.7 + p.t * 0.8), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Frustum-culled Y-sorted rendering: uses WebGL2 Hardware Instancing (>200 units = 1 GPU draw call!)
+        const useWebGL2 = Boolean(GLInstanced && guys.length > 200);
+        const visMinX = (-renderCam.x) / renderCam.zoom - 90;
+        const visMaxX = (W - renderCam.x) / renderCam.zoom + 90;
+        const visMinY = (-renderCam.y) / (renderCam.zoom * ySquash) - 120;
+        const visMaxY = (H - renderCam.y) / (renderCam.zoom * ySquash) + 220;
+
+        if (!useWebGL2 || (frameCounter & 1) === 0) {
+          guys.sort((a, b) => a.y - b.y);
+        }
+        if (useWebGL2) {
+          GLInstanced.renderGuys(guys, renderCam, ySquash, visMinX, visMaxX, visMinY, visMaxY);
+        } else {
+          if (GLInstanced) GLInstanced.clear();
+          for (let i = 0; i < guys.length; i++) {
+            const g = guys[i];
+            if (g.x < visMinX || g.x > visMaxX || g.y < visMinY || g.y > visMaxY) continue;
+            drawGuy(g, false);
+          }
+        }
+
+        // Super simple arcing team-colored lines — stretches dynamically when moving faster!
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.6;
+        for (let i = 0; i < arrows.length; i++) {
+          const a = arrows[i];
+          const visVy = a.vy - a.vz;
+          const visSpd = Math.hypot(a.vx, visVy);
+          const ang = Math.atan2(visVy, a.vx);
+          // Longer streak when moving fast (launch & steep dive), shorter at slow peak of arc!
+          const halfLen = 4.5 + Math.min(18, visSpd * 0.019);
+          const sx = a.x;
+          const sy = a.y - a.z;
+          ctx.strokeStyle = a.col;
+          ctx.beginPath();
+          ctx.moveTo(sx - Math.cos(ang) * halfLen, sy - Math.sin(ang) * halfLen);
+          ctx.lineTo(sx + Math.cos(ang) * halfLen, sy + Math.sin(ang) * halfLen);
+          ctx.stroke();
+        }
+
+        // Super-fast bright yellow gun & piercing sniper bullets!
+        ctx.lineCap = 'round';
+        for (let i = 0; i < bullets.length; i++) {
+          const b = bullets[i];
+          const ang = Math.atan2(b.vy, b.vx);
+          const cx = Math.cos(ang), cy = Math.sin(ang);
+          const tail = b.isSniper ? 42 : 16;
+          // Bright yellow tracer streak
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = b.isSniper ? 4.4 : 3.4;
+          ctx.beginPath();
+          ctx.moveTo(b.x - cx * tail, b.y - cy * tail);
+          ctx.lineTo(b.x + cx * 5, b.y + cy * 5);
+          ctx.stroke();
+          // Hot pale-yellow tip
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = b.isSniper ? 2.6 : 2.0;
+          ctx.beginPath();
+          ctx.moveTo(b.x - cx * (b.isSniper ? 12 : 3), b.y - cy * (b.isSniper ? 12 : 3));
+          ctx.lineTo(b.x + cx * 6, b.y + cy * 6);
+          ctx.stroke();
+        }
+
+        // Flying olive-green + black RPG rockets!
+        for (let i = 0; i < rockets.length; i++) {
+          const r = rockets[i];
+          const ang = Math.atan2(r.vy, r.vx);
+          ctx.save();
+          ctx.translate(r.x, r.y);
+          ctx.rotate(ang);
+          // Black tail shaft & fins
+          ctx.fillStyle = '#0b0d11';
+          ctx.fillRect(-14, -2, 12, 4);
+          ctx.fillRect(-15, -4.5, 4, 9);
+          // Army-green warhead nose
+          ctx.fillStyle = '#3f7d3a';
+          ctx.beginPath();
+          ctx.moveTo(-2, -3);
+          ctx.lineTo(5, -5.2);
+          ctx.lineTo(13, 0);
+          ctx.lineTo(5, 5.2);
+          ctx.lineTo(-2, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Flying grey Jericho cluster missiles (scaled by stage: 1 big -> 2 -> 4 -> 8 tiny!)
+        for (let i = 0; i < jerichos.length; i++) {
+          const m = jerichos[i];
+          const sx = m.x;
+          const sy = m.y - m.z;
+          const sc = m.sizeScale || 1.0;
+          if (m.trail.length >= 2) {
+            ctx.lineCap = 'round';
+            for (let k = 0; k < m.trail.length; k++) {
+              const p0 = m.trail[k];
+              const p1 = k + 1 < m.trail.length ? m.trail[k + 1] : { x: sx, y: sy };
+              const frac = (k + 1) / m.trail.length;
+              ctx.strokeStyle = `rgba(185, 192, 202, ${(frac * 0.56).toFixed(3)})`;
+              ctx.lineWidth = (0.8 + frac * 1.8) * Math.max(0.75, sc);
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.stroke();
+            }
+          }
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(m.ang);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(-5.2, -1.1, 5.2, 2.2);
+          ctx.fillRect(-5.8, -2.3, 2.0, 4.6);
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.moveTo(-0.6, -1.6);
+          ctx.lineTo(2.4, -2.4);
+          ctx.lineTo(6.0, 0);
+          ctx.lineTo(2.4, 2.4);
+          ctx.lineTo(-0.6, 1.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath();
+          ctx.arc(-6.2, 0, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Flying 1-color teardrop paint droplets — pointed tail stretches longer the faster they move!
+        for (let i = 0; i < paintDrops.length; i++) {
+          const d = paintDrops[i];
+          const visVy = d.vy - d.vz;
+          const visSpd = Math.hypot(d.vx, visVy);
+          const ang = Math.atan2(visVy, d.vx);
+          const r = d.r;
+          const tailLen = r * (1.3 + Math.min(5.2, visSpd * 0.012));
+
+          ctx.save();
+          ctx.translate(d.x, d.y - d.z);
+          ctx.rotate(ang);
+          ctx.fillStyle = d.col;
+          ctx.beginPath();
+          // Smooth classic teardrop: round head at front (+x), tapered stretched tail behind (-x)
+          ctx.arc(0, 0, r, -Math.PI * 0.5, Math.PI * 0.5, false);
+          ctx.quadraticCurveTo(-tailLen * 0.35, r * 0.85, -tailLen, 0);
+          ctx.quadraticCurveTo(-tailLen * 0.35, -r * 0.85, 0, -r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Render Arsenal & Flamethrower zero-gravity swirling smoke/fire (red -> orange -> yellow -> grey -> fadeout, curved ribbon tails, no puddle!)
+        for (let i = 0; i < swirlSmokes.length; i++) {
+          const s = swirlSmokes[i];
+
+          // Color gradient: Red -> Orange -> Yellow -> Grey -> Fade out
+          let cr, cg, cb, ca = 1.0;
+          if (s.t < 0.22) {
+            const u = s.t / 0.22;
+            cr = Math.round(239 + (249 - 239) * u);
+            cg = Math.round(45 + (115 - 45) * u);
+            cb = Math.round(35 + (22 - 35) * u);
+          } else if (s.t < 0.46) {
+            const u = (s.t - 0.22) / 0.24;
+            cr = Math.round(249 + (250 - 249) * u);
+            cg = Math.round(115 + (204 - 115) * u);
+            cb = Math.round(22 + (21 - 22) * u);
+          } else if (s.t < 0.72) {
+            const u = (s.t - 0.46) / 0.26;
+            cr = Math.round(250 + (128 - 250) * u);
+            cg = Math.round(204 + (132 - 204) * u);
+            cb = Math.round(21 + (140 - 21) * u);
+          } else {
+            const u = (s.t - 0.72) / 0.28;
+            cr = 122; cg = 126; cb = 134;
+            ca = Math.max(0, 1 - u);
+          }
+
+          const rad = s.r * (0.85 + s.t * 0.75);
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(ca * 0.92).toFixed(3)})`;
+          // Draw curved tapered teardrop tail following historical trail points!
+          const pts = s.trail;
+          const nPts = pts.length;
+          if (nPts >= 2) {
+            const leftX = [], leftY = [], rightX = [], rightY = [];
+            for (let k = 0; k <= nPts; k++) {
+              const p = k === nPts ? { x: s.x, y: s.y } : pts[k];
+              const pPrev = k === 0 ? p : pts[k - 1];
+              const pNext = k === nPts ? p : (k === nPts - 1 ? { x: s.x, y: s.y } : pts[k + 1]);
+              const tx = pNext.x - pPrev.x;
+              const ty = pNext.y - pPrev.y;
+              const tlen = Math.hypot(tx, ty) || 1;
+              const nx = -ty / tlen;
+              const ny = tx / tlen;
+              const frac = k / nPts; // 0 at tail tip -> 1 at head
+              const w = rad * Math.pow(frac, 0.85);
+              leftX.push(p.x + nx * w);
+              leftY.push(p.y + ny * w);
+              rightX.push(p.x - nx * w);
+              rightY.push(p.y - ny * w);
+            }
+            ctx.beginPath();
+            ctx.moveTo(leftX[0], leftY[0]);
+            for (let k = 1; k < leftX.length; k++) ctx.lineTo(leftX[k], leftY[k]);
+            for (let k = rightX.length - 1; k >= 0; k--) ctx.lineTo(rightX[k], rightY[k]);
+            ctx.closePath();
+            ctx.fill();
+          }
+          // Round glowing head at current tip
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Savage close-up knife slash arcs!
+        for (let i = slashes.length - 1; i >= 0; i--) {
+          const sl = slashes[i];
+          sl.t += dt / sl.dur;
+          if (sl.t >= 1) { slashes.splice(i, 1); continue; }
+          ctx.save();
+          ctx.translate(sl.x, sl.y);
+          ctx.rotate(sl.ang);
+          ctx.scale(1, sl.flip);
+          ctx.strokeStyle = sl.col;
+          ctx.globalAlpha = 1 - sl.t;
+          ctx.lineWidth = 4.2 * (1 - sl.t * 0.5);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(-6, 0, 20 + sl.t * 8, -1.05, 1.05);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Brush cursor circle (for Basalt tool OR when unit placement brush size is increased!)
+        if (pointer.inside && !pointer.panning) {
+          if (activeTool === 'basalt') {
+            ctx.strokeStyle = pointer.rightDown ? 'rgba(220, 38, 38, 0.72)' : 'rgba(38, 43, 52, 0.72)';
+            ctx.fillStyle = pointer.rightDown ? 'rgba(220, 38, 38, 0.10)' : 'rgba(72, 79, 92, 0.12)';
+            ctx.lineWidth = 1.6 / camera.zoom;
+            ctx.beginPath();
+            ctx.arc(pointer.wx, pointer.wy, basaltBrushSize, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (spawnBrushSize > 24) {
+            const isZ = activeTool === 'zombie';
+            const isLeft = pointer.wx < 0;
+            ctx.strokeStyle = pointer.rightDown
+              ? 'rgba(220, 38, 38, 0.75)'
+              : isZ ? 'rgba(22, 163, 74, 0.70)'
+              : isLeft ? 'rgba(37, 99, 235, 0.65)' : 'rgba(220, 38, 38, 0.65)';
+            ctx.fillStyle = pointer.rightDown
+              ? 'rgba(220, 38, 38, 0.08)'
+              : isZ ? 'rgba(22, 163, 74, 0.09)'
+              : isLeft ? 'rgba(37, 99, 235, 0.08)' : 'rgba(220, 38, 38, 0.08)';
+            ctx.lineWidth = 1.6 / camera.zoom;
+            ctx.beginPath();
+            ctx.arc(pointer.wx, pointer.wy, spawnBrushSize, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
